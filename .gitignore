@@ -1,0 +1,46 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Data layers (raw/staging/marts/features are never committed)
+data/*/*
+!data/*/.gitkeep
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+*.zip
+
+# Published read-only snapshot directory for web deployment
+!data/published/
+!data/published/.gitkeep
+
+# Trained models and ML experiment tracking
+models/*
+!models/.gitkeep
+mlruns/
+mlartifacts/
+
+# JupyterLab checkpoints
+.ipynb_checkpoints/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
