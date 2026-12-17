@@ -23,12 +23,12 @@ def test_package_version() -> None:
 def test_settings_defaults_and_ensure_directories(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
     models_dir = tmp_path / "models"
-    settings = Settings(data_dir=data_dir, models_dir=models_dir)
+    settings = Settings(data_dir=data_dir, models_dir=models_dir, _env_file=None)
 
     assert settings.random_seed == 42
     assert settings.dagster_home == Path(".dagster")
     assert settings.llm_provider == "gemini"
-    assert settings.llm_model == "gemini-2.5-flash"
+    assert settings.llm_model == "gemini-3.5-flash-lite"
     assert settings.duckdb_path == data_dir / "marts" / "termometro_inflacao.duckdb"
     assert settings.is_published_snapshot is False
 
