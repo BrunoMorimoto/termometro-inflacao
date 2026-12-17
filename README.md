@@ -1,8 +1,27 @@
 # Termômetro Real da Inflação & Custo de Vida
 
+[![CI](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/ci.yml/badge.svg)](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/ci.yml)
+[![Deploy Static Web App to GitHub Pages](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/deploy-pages.yml)
+[![Update Data & Published Snapshot](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/update-data.yml/badge.svg)](https://github.com/BrunoMorimoto/termometro-inflacao/actions/workflows/update-data.yml)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
+![DuckDB-WASM](https://img.shields.io/badge/Analytics-DuckDB--WASM-FFF000?logo=duckdb&logoColor=black)
+
+> **Aplicação interativa no ar (zero backend, 100% no navegador):**
+> **[https://brunomorimoto.github.io/termometro-inflacao/](https://brunomorimoto.github.io/termometro-inflacao/)**
+
 Plataforma analítica aberta para acompanhar a **inflação real sentida no bolso** no Brasil, combinando dados oficiais abertos, arquitetura **Lakehouse Medallion** (`Delta Lake` + `Polars` + `DuckDB`), orquestração declarativa (`Dagster` + `Pandera`), modelagem avançada de séries temporais (`U-MIDAS` *ragged-edge* + `MinTrace` + `Conformal Prediction`), boletins multiagentes auditados (`LangGraph` + *Fact-Checker* numérico e semântico), servidor `FastMCP` e interface estática **In-Browser Analytics** (`DuckDB-WASM` + `ECharts`).
 
 Consulte a documentação completa de arquitetura, contratos de dados e decisões técnicas em [docs/architecture.md](docs/architecture.md).
+
+## Visão Geral da Interface
+
+| Camada Cidadão — Calculadora por Cidade, Perfil & R\$ | Camada Técnica — Nowcasting U-MIDAS + MinTrace & Backtest |
+| :---: | :---: |
+| ![Calculadora Cidadão](docs/assets/citizen-calculator.png) | ![Nowcasting e Backtest Técnico](docs/assets/technical-nowcast.png) |
+
+| Assistente Interativo ("Pergunte aos Dados" via DuckDB-WASM) |
+| :---: |
+| ![Assistente com Tool Calling Local](docs/assets/agent-assistant.png) |
 
 ## Pilares do Projeto
 

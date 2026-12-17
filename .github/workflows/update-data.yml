@@ -26,6 +26,7 @@ jobs:
 
       - name: Ingest official sources and build analytical marts
         run: |
+          uv run termometro-inflacao init-dirs
           uv run termometro-inflacao ingest --source all --start-year 2020 --continue-on-error
           uv run termometro-inflacao build-marts
 

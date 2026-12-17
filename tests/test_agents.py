@@ -14,6 +14,7 @@ from termometro_inflacao.agents import (
     generate_editorial_bulletins,
     verify_bulletin_numbers,
 )
+from termometro_inflacao.agents.writer import generate_llm_draft
 from termometro_inflacao.analytics.profiles import IPCA_GROUP_CODES
 from termometro_inflacao.config import Settings
 from termometro_inflacao.processing.marts import persist_mart_tables
@@ -390,3 +391,77 @@ def test_langgraph_reflection_loop_and_fallback_and_persistence(tmp_path: Path) 
     assert "novembro de 2026" in citizen_b["summary_md"]
     assert "$R^2$" not in tech_b["summary_md"]
     assert "R² =" in tech_b["summary_md"]
+
+
+def test_generate_llm_draft_prompts_for_citizen_and_technical(monkeypatch: Any) -> None:
+    captured_prompts: list[str] = []
+
+    class FakeResponse:
+        status_code = 200
+        headers: dict[str, str] = {}
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, Any]:
+            draft = {
+                "title": "Termômetro Real da Inflação: Novembro de 2026",
+                "summary_md": (
+                    "O IPCA fechou novembro de 2026 em 0,36%, com difusão de 58,36%.\n\n"
+                    "Para dezembro de 2026, a prévia indica 0,78%, com faixa mais provável "
+                    "(80% de confiança) de 0,67% a 0,89%."
+                ),
+            }
+            return {"candidates": [{"content": {"parts": [{"text": json.dumps(draft)}]}}]}
+
+    class FakeClient:
+        def __init__(self, timeout: float) -> None:  # noqa: ARG002
+            pass
+
+        def __enter__(self) -> FakeClient:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+        def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> FakeResponse:  # noqa: ARG002
+            captured_prompts.append(json["systemInstruction"]["parts"][0]["text"])
+            return FakeResponse()
+
+    monkeypatch.setattr("termometro_inflacao.agents.writer.httpx.Client", FakeClient)
+
+    cited = {
+        "headline_pct": 0.36,
+        "diffusion_pct": 58.36,
+        "residual_pp": -0.004,
+        "nowcast_point_pct": 0.78,
+        "nowcast_lower_80_pct": 0.67,
+        "nowcast_upper_80_pct": 0.89,
+    }
+    citizen_draft = generate_llm_draft(
+        audience="citizen",
+        accounting_facts={"region_name": "Brasil"},
+        nowcast_facts={"target_ref_month": "2026-12"},
+        cited_metrics=cited,
+        feedback_errors=[],
+        provider="gemini",
+        model_name="gemini-3.5-flash-lite",
+        api_key="dummy-key",
+    )
+    tech_draft = generate_llm_draft(
+        audience="technical",
+        accounting_facts={"region_name": "Brasil"},
+        nowcast_facts={"target_ref_month": "2026-12"},
+        cited_metrics=cited,
+        feedback_errors=[],
+        provider="gemini",
+        model_name="gemini-3.5-flash-lite",
+        api_key="dummy-key",
+    )
+
+    assert citizen_draft.title.startswith("Termômetro")
+    assert tech_draft.title.startswith("Termômetro")
+    assert len(captured_prompts) == 2
+    assert "difusão" in captured_prompts[0]
+    assert "baixa renda" in captured_prompts[0]
+    assert "residual_pp" in captured_prompts[1]
