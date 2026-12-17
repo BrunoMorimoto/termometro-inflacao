@@ -1,8 +1,8 @@
 {
-  "published_at_utc": "2026-12-17T02:34:48.035526+00:00",
+  "published_at_utc": "2026-12-17T02:51:02.522340+00:00",
   "latest_ipca_month": "2026-11",
   "live_nowcast_month": "2026-12",
-  "as_of_date": "2026-12-16",
+  "as_of_date": "2026-12-17",
   "total_size_mb": 1.6113,
   "files": [
     {
@@ -38,26 +38,26 @@
     {
       "filename": "mart_structural_shocks.parquet",
       "row_count": 77,
-      "size_bytes": 8972,
-      "sha256": "a3de1e74b2b5e1639debf22a0e1cffa573b6ae659034a3ad5b59a215cf7613f7"
+      "size_bytes": 8975,
+      "sha256": "7384a4374968c49f48ccfed61f2732b755a89a5d6bbe9419da4de075dbfdec64"
     },
     {
       "filename": "mart_nowcast_runs.parquet",
       "row_count": 354,
-      "size_bytes": 21008,
-      "sha256": "1e73ff54749d6570dde53c5ef165dcd088f31b99373ee9020292c4fc56cd1e40"
+      "size_bytes": 21010,
+      "sha256": "6cf6ec4ccea886e399b1ab5b18d85d84cfbd66aace9ac5703990a24c80591a38"
     },
     {
       "filename": "mart_nowcast_group_forecasts.parquet",
       "row_count": 531,
-      "size_bytes": 24548,
-      "sha256": "455470974436d736dffbad35a987dc290204ef340242f7e19a6f6116a4baaabc"
+      "size_bytes": 24563,
+      "sha256": "39c1879b133b6d4591a231da03957b46b11c1a5efdfa8a635f74ab70ecba6df3"
     },
     {
       "filename": "mart_nowcast_metrics.parquet",
       "row_count": 6,
       "size_bytes": 4612,
-      "sha256": "133aa58ad7836c14b5877879220a9e508b4035a7e67bc87316bff48b0c885b43"
+      "sha256": "d1b709a60822f6a27600fe6300c722a22734434e44b54029dc2f0bb14494bc1e"
     }
   ]
 }
