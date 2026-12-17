@@ -17,6 +17,10 @@ htmlcov/
 .env.*
 !.env.example
 
+# Dagster local runtime state
+.dagster/
+dagster_home/
+
 # Data layers (raw/staging/marts/features are never committed)
 data/*/*
 !data/*/.gitkeep
@@ -29,12 +33,21 @@ data/*/*
 # Published read-only snapshot directory for web deployment
 !data/published/
 !data/published/.gitkeep
+!data/published/*.parquet
+!data/published/bulletins.json
+!data/published/manifest.json
+!data/published/profiles.json
 
 # Trained models and ML experiment tracking
 models/*
 !models/.gitkeep
 mlruns/
 mlartifacts/
+
+# Frontend build & dependencies (Phase 5)
+web/node_modules/
+web/dist/
+web/public/data/
 
 # JupyterLab checkpoints
 .ipynb_checkpoints/

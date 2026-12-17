@@ -1,7 +1,87 @@
-"""Domain analytics services decoupled from dashboard and API presentation layers."""
+"""Domain analytics services decoupled from API, MCP, and frontend presentation layers."""
 
 from __future__ import annotations
 
+from termometro_inflacao.analytics.decomposition import (
+    CategoryContributionSummary,
+    ContributionEntry,
+    DiffusionPoint,
+    DiffusionSeriesResult,
+    FreeAdministeredSummary,
+    ShockDecompositionResult,
+    StructuralShockPoint,
+    StructuralShocksResult,
+    get_diffusion_series,
+    get_shock_decomposition,
+    get_structural_shocks,
+)
+from termometro_inflacao.analytics.nowcast import (
+    BacktestRunPoint,
+    GroupForecastItem,
+    ModelMetricRow,
+    NowcastSummaryResult,
+    get_nowcast_leaderboard,
+    get_nowcast_summary,
+)
+from termometro_inflacao.analytics.personal_inflation import (
+    GroupContributionItem,
+    IncomeGapPoint,
+    IncomeGapSeriesResult,
+    MonthlyPersonalPoint,
+    PersonalInflationResult,
+    ShockChannelImpact,
+    ShockSimulationResult,
+    build_geographic_disclosure,
+    calculate_personal_inflation,
+    get_income_gap_series,
+    simulate_pocket_shock,
+)
+from termometro_inflacao.analytics.profiles import (
+    HOUSEHOLD_PROFILES,
+    IPCA_GROUP_CODES,
+    IPCA_GROUP_NAMES,
+    POF_STRATUM_WEIGHTS,
+    HouseholdProfile,
+    export_profiles_catalog,
+)
 from termometro_inflacao.analytics.status import LayerStatus, ProjectStatus, get_project_status
 
-__all__ = ["LayerStatus", "ProjectStatus", "get_project_status"]
+__all__ = [
+    "BacktestRunPoint",
+    "CategoryContributionSummary",
+    "ContributionEntry",
+    "DiffusionPoint",
+    "DiffusionSeriesResult",
+    "FreeAdministeredSummary",
+    "GroupContributionItem",
+    "GroupForecastItem",
+    "HOUSEHOLD_PROFILES",
+    "HouseholdProfile",
+    "IPCA_GROUP_CODES",
+    "IPCA_GROUP_NAMES",
+    "IncomeGapPoint",
+    "IncomeGapSeriesResult",
+    "LayerStatus",
+    "ModelMetricRow",
+    "MonthlyPersonalPoint",
+    "NowcastSummaryResult",
+    "POF_STRATUM_WEIGHTS",
+    "PersonalInflationResult",
+    "ProjectStatus",
+    "ShockChannelImpact",
+    "ShockDecompositionResult",
+    "ShockSimulationResult",
+    "StructuralShockPoint",
+    "StructuralShocksResult",
+    "build_geographic_disclosure",
+    "calculate_personal_inflation",
+    "export_profiles_catalog",
+    "get_diffusion_series",
+    "get_income_gap_series",
+    "get_nowcast_leaderboard",
+    "get_nowcast_summary",
+    "get_project_status",
+    "get_shock_decomposition",
+    "get_structural_shocks",
+    "simulate_pocket_shock",
+]

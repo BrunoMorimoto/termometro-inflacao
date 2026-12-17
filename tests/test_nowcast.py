@@ -1,0 +1,186 @@
+"""Offline unit tests for conformal prediction, U-MIDAS/MinTrace nowcast, and analytics."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from termometro_inflacao.analytics import (
+    IPCA_GROUP_CODES,
+    get_nowcast_leaderboard,
+    get_nowcast_summary,
+)
+from termometro_inflacao.config import Settings
+from termometro_inflacao.features.nowcast_vintage import (
+    FEAT_NOWCAST_SCHEMA,
+    month_end_date,
+    next_ref_month,
+    shift_ref_month,
+)
+from termometro_inflacao.modeling import compute_conformal_intervals, run_nowcast_pipeline
+from termometro_inflacao.processing import DeltaLakeManager, DuckDBManager
+
+
+def test_conformal_intervals_are_causal_and_nested() -> None:
+    rng = np.random.default_rng(7)
+    y_true: list[float | None] = [float(0.4 + rng.normal(0, 0.1)) for _ in range(30)] + [None]
+    y_pred = [0.4 for _ in range(31)]
+
+    iv_base = compute_conformal_intervals(y_true, y_pred, window=15, min_calibration_samples=10)
+    assert len(iv_base) == 31
+    assert all(iv.lower_80 is None for iv in iv_base[:10])
+    for iv in iv_base[10:]:
+        assert iv.lower_95 is not None and iv.lower_80 is not None
+        assert iv.upper_80 is not None and iv.upper_95 is not None
+        assert iv.lower_95 <= iv.lower_80 <= 0.4 <= iv.upper_80 <= iv.upper_95
+
+    # Perturbing future actuals at index >= 20 must NOT alter intervals at indices < 20
+    y_true_perturbed = list(y_true)
+    for idx in range(20, 30):
+        y_true_perturbed[idx] = 5.0
+    iv_pert = compute_conformal_intervals(
+        y_true_perturbed, y_pred, window=15, min_calibration_samples=10
+    )
+    assert iv_base[:20] == iv_pert[:20]
+    assert iv_pert[25].upper_95 > iv_base[25].upper_95  # type: ignore[operator]
+
+
+def _seed_synthetic_features(settings: Settings, n_realized: int = 36) -> None:
+    settings.ensure_directories()
+    lake = DeltaLakeManager(settings.features_dir)
+    rng = np.random.default_rng(42)
+
+    group_w = 100.0 / len(IPCA_GROUP_CODES)
+    rows = []
+    months = [shift_ref_month("2022-01", idx) for idx in range(n_realized)]
+    live_m = next_ref_month(months[-1])
+
+    all_months = [(m, False) for m in months] + [(live_m, True)]
+    prev_head = 0.40
+    for _idx, (m, is_live) in enumerate(all_months):
+        month_num = int(m.split("-")[1])
+        angle = 2.0 * math.pi * (month_num - 1) / 12.0
+        gas_mtd = float(rng.normal(0.0, 2.0))
+        ptax_mtd = float(rng.normal(0.0, 1.5))
+        focus_med = 0.35 + 0.04 * gas_mtd + 0.2 * prev_head
+
+        group_contribs = {
+            c: float(0.04 + 0.005 * gas_mtd + rng.normal(0.0, 0.01))
+            for c in IPCA_GROUP_CODES
+        }
+        headline = float(sum(group_contribs.values()))
+        as_of = month_end_date(m) if not is_live else f"{m}-15"
+
+        ipca15_head = headline * 0.9 + float(rng.normal(0.0, 0.08))
+        shared = {
+            "target_ref_month": m,
+            "as_of_date": as_of,
+            "is_live": is_live,
+            "max_source_date_used": as_of,
+            "lag1_headline_pct": prev_head,
+            "focus_median_30d": focus_med,
+            "focus_median_4d": focus_med + 0.01,
+            "focus_std_30d": 0.08,
+            "focus_rev_7d": 0.01,
+            "anp_weeks_observed": 2 if is_live else 4,
+            "anp_gas_w1_pct": gas_mtd * 0.8,
+            "anp_gas_w2_pct": gas_mtd,
+            "anp_gas_w3_pct": gas_mtd,
+            "anp_gas_w4_pct": gas_mtd,
+            "anp_gas_mtd_pct": gas_mtd,
+            "anp_ethanol_mtd_pct": gas_mtd * 0.7,
+            "anp_diesel_mtd_pct": gas_mtd * 0.5,
+            "anp_glp_mtd_pct": 0.3,
+            "ptax_mtd_pct": ptax_mtd,
+            "ptax_lag1_mom_pct": ptax_mtd * 0.5,
+            "selic_level": 11.75,
+            "ibc_br_lag2_mom_pct": 0.2,
+            "ipca15_curr_headline_pct": None if is_live else ipca15_head,
+            "month_sin": math.sin(angle),
+            "month_cos": math.cos(angle),
+            "is_feb_education": 1.0 if month_num == 2 else 0.0,
+            "is_year_end_dec": 1.0 if month_num == 12 else 0.0,
+        }
+
+        rows.append(
+            {
+                **shared,
+                "item_code": "7169",
+                "hierarchy_level": 0,
+                "prior_weight_pct": 100.0,
+                "lag1_value": prev_head,
+                "lag2_value": 0.38,
+                "lag3_mean_value": 0.39,
+                "lag12_value": 0.42,
+                "ipca15_curr_value": None if is_live else ipca15_head,
+                "ipca15_lag1_value": prev_head * 0.9,
+                "target_value": None if is_live else headline,
+            }
+        )
+        for c in IPCA_GROUP_CODES:
+            rows.append(
+                {
+                    **shared,
+                    "item_code": c,
+                    "hierarchy_level": 1,
+                    "prior_weight_pct": group_w,
+                    "lag1_value": group_contribs[c] * 0.9,
+                    "lag2_value": 0.04,
+                    "lag3_mean_value": 0.04,
+                    "lag12_value": 0.045,
+                    "ipca15_curr_value": (
+                        None if is_live else group_contribs[c] * 0.9 + float(rng.normal(0.0, 0.015))
+                    ),
+                    "ipca15_lag1_value": group_contribs[c] * 0.85,
+                    "target_value": None if is_live else group_contribs[c],
+                }
+            )
+        prev_head = headline
+
+    lake.write_table("feat_nowcast_vintage", pl.DataFrame(rows, schema=FEAT_NOWCAST_SCHEMA))
+
+
+def test_run_nowcast_pipeline_and_analytics_end_to_end(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
+    _seed_synthetic_features(settings, n_realized=36)
+
+    outcome = run_nowcast_pipeline(
+        settings=settings,
+        min_train_months=20,
+        conformal_window=12,
+        min_calibration_samples=6,
+    )
+    assert outcome.eval_months == 16
+    assert outcome.live_target_month is not None
+    assert outcome.live_mintrace_forecast_pct is not None
+    assert len(outcome.leaderboard) == 6
+
+    marts_lake = DeltaLakeManager(settings.marts_dir)
+    runs = marts_lake.read_table("mart_nowcast_runs").filter(
+        pl.col("model_name") == "hierarchical_mintrace"
+    )
+    groups = (
+        marts_lake.read_table("mart_nowcast_group_forecasts")
+        .group_by("target_ref_month")
+        .agg(pl.col("reconciled_contrib_pp").sum().alias("group_sum"))
+    )
+    joined = runs.join(groups, on="target_ref_month", how="inner")
+    max_coherence_err = float(
+        (joined["point_forecast_pct"] - joined["group_sum"]).abs().max() or 0.0
+    )
+    assert max_coherence_err < 1e-6
+
+    db = DuckDBManager(settings.primary_duckdb_path, read_only=True)
+    leaderboard = get_nowcast_leaderboard(db)
+    assert len(leaderboard) == 6
+
+    summary = get_nowcast_summary(db, model_name="hierarchical_mintrace", last_n_backtest=12)
+    assert summary.is_live is True
+    assert len(summary.group_forecasts) == 9
+    assert len(summary.backtest_series) == 12
+    assert summary.lower_95_pct is not None and summary.upper_95_pct is not None
+    assert summary.lower_95_pct <= summary.lower_80_pct <= summary.point_forecast_pct  # type: ignore[operator]
+    assert summary.point_forecast_pct <= summary.upper_80_pct <= summary.upper_95_pct  # type: ignore[operator]

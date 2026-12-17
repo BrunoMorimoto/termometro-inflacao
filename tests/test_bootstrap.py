@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import polars as pl
 import pytest
 from typer.testing import CliRunner
 
@@ -12,7 +13,7 @@ from termometro_inflacao import __version__
 from termometro_inflacao.analytics import get_project_status
 from termometro_inflacao.cli import app
 from termometro_inflacao.config import Settings
-from termometro_inflacao.processing import DuckDBManager
+from termometro_inflacao.processing import DeltaLakeManager, DuckDBManager
 
 
 def test_package_version() -> None:
@@ -25,6 +26,9 @@ def test_settings_defaults_and_ensure_directories(tmp_path: Path) -> None:
     settings = Settings(data_dir=data_dir, models_dir=models_dir)
 
     assert settings.random_seed == 42
+    assert settings.dagster_home == Path(".dagster")
+    assert settings.llm_provider == "gemini"
+    assert settings.llm_model == "gemini-2.5-flash"
     assert settings.duckdb_path == data_dir / "marts" / "termometro_inflacao.duckdb"
     assert settings.is_published_snapshot is False
 
@@ -83,10 +87,15 @@ def test_duckdb_manager_lifecycle_and_parameterized_queries(tmp_path: Path) -> N
     assert rows == [("2026-01", pytest.approx(0.42))]
 
 
-def test_get_project_status_counts_parquet_and_tables(tmp_path: Path) -> None:
+def test_get_project_status_counts_parquet_delta_and_tables(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
     settings.ensure_directories()
     (settings.staging_dir / "sample.parquet").write_bytes(b"PAR1")
+
+    DeltaLakeManager(settings.staging_dir).write_table(
+        "stg_sample",
+        pl.DataFrame({"ref_month": ["2026-01"], "value": [0.42]}),
+    )
 
     DuckDBManager(settings.primary_duckdb_path).execute(
         "CREATE TABLE meta_runs (run_id INTEGER)"
@@ -97,7 +106,9 @@ def test_get_project_status_counts_parquet_and_tables(tmp_path: Path) -> None:
     assert project_status.duckdb_exists is True
     assert project_status.duckdb_tables == ["meta_runs"]
     staging_layer = next(layer for layer in project_status.layers if layer.name == "staging")
-    assert staging_layer.parquet_files == 1
+    assert staging_layer.delta_tables == 1
+    # Count includes both sample.parquet and the Delta table's underlying parquet file
+    assert staging_layer.parquet_files >= 2
 
 
 def test_cli_init_dirs_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -118,3 +129,4 @@ def test_cli_init_dirs_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert payload["data_dir"] == str(data_dir)
     assert payload["models_dir_exists"] is True
     assert len(payload["layers"]) == 5
+    assert all(layer["delta_tables"] == 0 for layer in payload["layers"])

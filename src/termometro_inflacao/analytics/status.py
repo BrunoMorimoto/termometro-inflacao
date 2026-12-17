@@ -17,6 +17,7 @@ class LayerStatus(BaseModel):
     path: str
     exists: bool
     parquet_files: int
+    delta_tables: int
 
 
 class ProjectStatus(BaseModel):
@@ -38,8 +39,18 @@ def _count_parquet_files(directory: Path) -> int:
     return sum(1 for _ in directory.rglob("*.parquet"))
 
 
+def _count_delta_tables(directory: Path) -> int:
+    if not directory.exists():
+        return 0
+    return sum(
+        1
+        for entry in directory.iterdir()
+        if entry.is_dir() and (entry / "_delta_log").is_dir()
+    )
+
+
 def get_project_status(settings: Settings) -> ProjectStatus:
-    """Inspect local Medallion layers, Parquet artifacts, and DuckDB tables."""
+    """Inspect local Medallion layers, Delta tables, Parquet artifacts, and DuckDB tables."""
     layer_mapping = (
         ("raw", settings.raw_dir),
         ("staging", settings.staging_dir),
@@ -53,6 +64,7 @@ def get_project_status(settings: Settings) -> ProjectStatus:
             path=str(path),
             exists=path.exists(),
             parquet_files=_count_parquet_files(path),
+            delta_tables=_count_delta_tables(path),
         )
         for name, path in layer_mapping
     ]
