@@ -1,0 +1,64 @@
+name: Update Data & Published Snapshot
+
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lakehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --group dev --group orchestration --group modeling --group agents
+
+      - name: Ingest official sources and build analytical marts
+        run: |
+          uv run termometro-inflacao ingest --source all --start-year 2020 --continue-on-error
+          uv run termometro-inflacao build-marts
+
+      - name: Run U-MIDAS + MinTrace + Conformal nowcasting
+        run: uv run termometro-inflacao run-nowcast
+
+      - name: Generate and fact-check editorial bulletins
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: uv run termometro-inflacao generate-bulletins --all-regions --writer-mode auto
+
+      - name: Export published web snapshot
+        run: uv run termometro-inflacao publish-snapshot --no-sync-web-public
+
+      - name: Verify all 15 Dagster asset checks
+        run: |
+          uv run python -c "
+          from termometro_inflacao.orchestration.definitions import defs
+          for chk in defs.asset_checks:
+              res = chk()
+              name = next(iter(chk.check_keys)).name
+              print(name, res.passed, res.metadata)
+              assert res.passed, f'Asset check failed: {name}'
+          "
+
+      - name: Commit updated published snapshot if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/published/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): update published inflation snapshot"
+            git push
+          else
+            echo "No changes in data/published/."
+          fi

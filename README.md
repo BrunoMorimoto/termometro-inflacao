@@ -1,72 +1,111 @@
 # Termômetro Real da Inflação & Custo de Vida
 
-Plataforma analítica aberta para acompanhar a **inflação real sentida no bolso** no Brasil, combinando dados oficiais abertos, arquitetura **Medallion** em Parquet/DuckDB e uma experiência democratizada em **2 camadas**.
+Plataforma analítica aberta para acompanhar a **inflação real sentida no bolso** no Brasil, combinando dados oficiais abertos, arquitetura **Lakehouse Medallion** (`Delta Lake` + `Polars` + `DuckDB`), orquestração declarativa (`Dagster` + `Pandera`), modelagem avançada de séries temporais (`U-MIDAS` *ragged-edge* + `MinTrace` + `Conformal Prediction`), boletins multiagentes auditados (`LangGraph` + *Fact-Checker* numérico e semântico), servidor `FastMCP` e interface estática **In-Browser Analytics** (`DuckDB-WASM` + `ECharts`).
+
+Consulte a documentação completa de arquitetura, contratos de dados e decisões técnicas em [docs/architecture.md](docs/architecture.md).
 
 ## Pilares do Projeto
 
-1. **Inflação Personalizada por Perfil e Cidade**: Reponderação da cesta de consumo (POF/IPCA) segundo perfil domiciliar (renda, composição de gastos, moradia, transporte, alimentação) e recorte geográfico das regiões pesquisadas pelo IBGE (16 áreas metropolitanas/capitais + Brasil), comparando a inflação pessoal contra o IPCA oficial.
-2. **Nowcasting do IPCA**: Estimativa antecipada da variação mensal corrente com base em séries de alta frequência e indicadores líderes oficiais (combustíveis ANP, câmbio, juros, expectativas Focus e séries do BCB SGS), respeitando estritamente a disponibilidade temporal (sem vazamento de dados futuros).
-3. **Decomposição de Choques Inflacionários**: Decomposição contábil em pontos percentuais (p.p.) por grupos, subitens, administrados vs. livres e choques de oferta/câmbio/energia, conciliada com o índice cheio.
+1. **Inflação Personalizada por Perfil, Cidade e Desigualdade**: Reponderação da cesta de consumo (POF/IPCA) segundo perfil domiciliar (`profiles.json` como fonte única) e recorte geográfico das regiões pesquisadas pelo IBGE (16 áreas metropolitanas/capitais + Brasil), traduzindo variações em **poder de compra**, **custo extra em R\$/mês**, **reposição salarial**, histórico de *gap* de renda (baixa vs. alta renda) e simulador contrafactual de choques no orçamento.
+2. **Nowcasting Multi-Frequência & Hierárquico do IPCA**: Estimativa antecipada da variação mensal corrente com modelos `U-MIDAS` (integrando **IPCA-15 `7062`** com condicionamento *ragged-edge*, **ANP** semanal e **BCB Focus/PTAX** diários) + reconciliação hierárquica `MinTrace` (`Nixtla`) + intervalos calibrados por `Conformal Prediction` (*fan charts*), com *vintage hygiene* rigorosa e *backtest out-of-time*.
+3. **Decomposição em 2 Níveis (Contábil + Difusão + Forma Reduzida)**: Decomposição contábil exata em pontos percentuais (p.p.) conciliada com o índice cheio, índice de difusão próprio (*"X em cada 10 produtos"*) e decomposição econométrica em forma reduzida (`OLS + Newey-West HAC`) separando inércia, câmbio, combustíveis, atividade e juros.
+
+## Resultados Reais (*Out-of-Time* · 58 meses)
+
+Avaliação estritamente expansiva fora da amostra (`2022-02` a `2026-11`) com higiene de *vintage* sobre o IPCA Brasil, usando foco *ragged-edge* para incorporar o IPCA-15 (`7062`) apenas quando já divulgado até a data de corte:
+
+| Modelo | RMSE (p.p.) | MAE (p.p.) | Direção (%) | Cobertura 80% / 95% | Skill vs. Focus |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **U-MIDAS Ridge (Direto)** | **0,1152** | 0,0893 | **96,6%** | 93,5% / 95,7% | **+6,37%** |
+| **U-MIDAS + MinTrace (Hierárquico)** | 0,1182 | **0,0880** | 94,8% | **95,7% / 97,8%** | **+3,94%** |
+| **BCB Focus (Mediana)** | 0,1231 | 0,0843 | 96,6% | 87,0% / 95,7% | 0,00% |
 
 ## Fontes Oficiais Abertas
 
-- **IBGE / SIDRA**: IPCA, INPC, pesos e estruturas da POF por região pesquisada e grupo/subitem.
-- **Banco Central do Brasil (BCB SGS)**: Séries temporais macroeconômicas, expectativas Focus, câmbio, juros e preços monitorados.
-- **ANP**: Levantamento de Preços e de Margens de Comercialização de Combustíveis (gasolina, etanol, diesel, GLP).
+- **IBGE / SIDRA**: IPCA (tabela `7060`, todos os 457 itens e 17 áreas), **IPCA-15** (`7062`, prévia intra-mês para os 9 grupos e índice geral) e **INPC** (`7063`).
+- **Banco Central do Brasil (BCB SGS & Olinda Focus)**: Séries diárias/mensais (`PTAX 1`, `Selic 432`, `IBC-Br 24363`, livres vs. monitorados, núcleos) e expectativas diárias Focus (`ExpectativaMercadoMensais`).
+- **ANP**: Levantamento semanal de preços ao consumidor de combustíveis (gasolina comum, etanol hidratado, diesel S10 e GLP P13) por Brasil e UFs.
 
-## Arquitetura Medallion + Feature Store
+## Arquitetura Lakehouse Medallion + Multiagentes + Consumo
 
 - `data/raw/`: Arquivos originais imutáveis com metadados de coleta e checksums SHA-256.
-- `data/staging/`: Arquivos Parquet limpos, tipados e padronizados (meses ISO, códigos IBGE e taxonomia canônica).
-- `data/marts/`: Banco analítico DuckDB (`termometro_inflacao.duckdb`) e marts em Parquet.
-- `data/features/`: Tabelas temporais reproduzíveis para nowcasting, reponderação de cestas e decomposição de choques.
-- `data/published/`: Snapshot enxuto somente leitura para publicação web (`termometro_inflacao_web.duckdb`).
+- `data/staging/`: Tabelas **Delta Lake** limpas, tipadas e validadas com **Pandera** (com *Time Travel* nativo).
+- `data/marts/`: Tabelas **Delta Lake** e banco analítico **DuckDB** (`termometro_inflacao.duckdb`) orquestrados via **Dagster** (**15 assets e 15 asset checks**).
+- `data/features/`: Feature store temporal em **Delta Lake** (`feat_nowcast_vintage`) com bloqueio estrito de vazamento futuro.
+- `data/published/`: Snapshot compacto somente leitura (`*.parquet` ZSTD, `termometro_inflacao_web.duckdb`, `manifest.json`, `profiles.json` e `bulletins.json` com **18 boletins regionais auditados**) para o app web em **DuckDB-WASM**.
+- **Multiagentes & Tool Calling:** Grafo batch em **LangGraph** (`Analista Contábil → Economista de Nowcast → Redator → Fact-Checker` numérico e semântico) gerando boletins para Brasil + todas as 16 regiões IBGE com rastreabilidade completa na UI; assistente interativo **"Pergunte aos Dados"** no navegador (ferramentas SQL determinísticas em DuckDB-WASM sem custo + modo opcional BYOK Gemini); API REST (`FastAPI`) e servidor `FastMCP` com 5 tools.
 
-## UX Democratizada em 2 Camadas
+## Premissas e Limitações Metodológicas
 
-- **Camada 1 — Cidadão (Calculadora Pessoal)**: Linguagem direta, simulação da inflação do próprio perfil/região e tradução do impacto em reais no orçamento mensal.
-- **Camada 2 — Técnico (Nowcasting & Decomposição)**: Visão analítica com decomposição em p.p., séries históricas, acompanhamento de backtests out-of-time e consumo via serviços desacoplados (`analytics/` + API FastAPI opcional).
+- **Perfis POF estilizados:** Os perfis prontos (Baixa, Média e Alta Renda) utilizam ponderações estilizadas inspiradas na POF 2017–2018 uniformes entre regiões (não microdados POF por UF).
+- **Choques contrafactuais de 1ª ordem:** O simulador mede o impacto contábil direto dos pesos, sem modelar repasses indiretos em frete ou cadeia produtiva.
+- **Forma reduzida vs. causalidade estrutural:** A regressão `OLS + HAC` reflete associações empíricas em forma reduzida, não identificação estrutural SVAR.
+- **Séries revisáveis:** O histórico do `IBC-Br` retornado pela API do SGS já contém revisões retroativas do BCB; todas as demais datas de corte respeitam estritamente `max_source_date_used <= as_of_date`.
 
 ## Estrutura do Repositório
 
 ```text
 termometro-inflacao/
 ├── .agents/AGENTS.md               # Regras metodológicas e convenções do projeto
-├── .github/workflows/ci.yml        # Pipeline CI (ruff + pytest)
-├── .streamlit/config.toml          # Configuração padrão do dashboard Streamlit
+├── .github/workflows/              # CI (Python + Web), atualização automática e deploy Pages
 ├── data/                           # Camadas Medallion (raw, staging, marts, features, published)
-├── docs/                           # Documentação técnica e notas metodológicas
+├── docs/architecture.md            # Arquitetura, ADRs, contratos e roadmap
 ├── models/                         # Artefatos treinados (ignorados no Git)
-├── notebooks/                      # Exploração e validação pontual
+├── notebooks/                      # Notebooks reativos Marimo (.py)
 ├── src/termometro_inflacao/
-│   ├── ingestion/                  # Conectores IBGE/SIDRA, BCB SGS, ANP
-│   ├── processing/                 # Staging Parquet, DuckDBManager e marts
-│   ├── features/                   # Feature store temporal
-│   ├── modeling/                   # Modelos de nowcasting e decomposição
-│   ├── analytics/                  # Serviços de domínio desacoplados da UI
-│   ├── api/                        # Camada FastAPI (opcional)
-│   ├── dashboard/                  # Interface Streamlit + Plotly em 2 camadas
+│   ├── ingestion/                  # Conectores IBGE/SIDRA (7060, 7062, 7063), BCB SGS/Focus, ANP
+│   ├── processing/                 # DeltaLakeManager, DuckDBManager, contratos, marts e publisher
+│   ├── orchestration/              # 15 Assets & 15 Asset Checks (Dagster)
+│   ├── features/                   # Feature store com vintage hygiene + IPCA-15
+│   ├── modeling/                   # U-MIDAS ragged-edge, Nixtla MinTrace e Conformal Prediction
+│   ├── analytics/                  # Serviços de domínio desacoplados e catálogo de perfis
+│   ├── agents/                     # Multiagentes LangGraph + Fact-Checker numérico/semântico
+│   ├── mcp/                        # Servidor FastMCP para agentes externos (5 tools)
+│   ├── api/                        # Camada FastAPI (11 endpoints REST)
 │   ├── cli.py                      # CLI principal (Typer)
 │   ├── config.py                   # Configurações tipadas (Pydantic Settings)
 │   └── logging_config.py           # Logging estruturado
-└── tests/                          # Suíte de testes automatizados (pytest)
+├── web/                            # App estático React + Vite + ECharts (tree-shaken) + DuckDB-WASM
+└── tests/                          # Suíte de testes automatizados Python (pytest)
 ```
 
-## Configuração Local
+## Execução Local Ponta a Ponta
 
-Pré-requisitos: Python `>=3.12` e [`uv`](https://docs.astral.sh/uv/).
+Pré-requisitos: Python `>=3.12`, [`uv`](https://docs.astral.sh/uv/) e Node.js `>=20` (para `web/`).
 
 ```bash
-# 1. Instalar dependências (núcleo + dev + modelagem)
-uv sync --group dev --group modeling
+# 1. Instalar dependências Python
+uv sync --all-groups
 
-# 2. Garantir diretórios Medallion locais
+# 2. Inicializar diretórios e executar pipeline completo
 uv run termometro-inflacao init-dirs
+uv run termometro-inflacao ingest --source all --start-year 2020
+uv run termometro-inflacao build-marts
+uv run termometro-inflacao run-nowcast
+uv run termometro-inflacao generate-bulletins --all-regions --writer-mode auto
+uv run termometro-inflacao publish-snapshot
 
-# 3. Verificar status do ambiente
+# 3. Verificar status, linter e testes Python
 uv run termometro-inflacao status
-
-# 4. Executar linter e testes
 uv run ruff check
 uv run pytest -v
+
+# 4. Serviços e UI opcionais
+uv run dagster dev                     # UI do Dagster (linhagem + 15 asset checks)
+uv run termometro-inflacao serve-api   # API REST FastAPI (http://127.0.0.1:8000/docs)
+uv run termometro-inflacao serve-mcp   # Servidor FastMCP via stdio
+uv run marimo edit notebooks/nowcast_calibration.py
+
+# 5. Frontend estático In-Browser (React + DuckDB-WASM + ECharts)
+cd web
+npm install
+npm run test     # Testes unitários (Vitest)
+npm run dev      # Desenvolvimento local (http://localhost:5173)
+npm run build    # Typecheck + build de produção em web/dist/
 ```
+
+## Automação no GitHub Actions
+
+- [ci.yml](.github/workflows/ci.yml): executa `ruff check` + `pytest -v` (Python) e `npm run test` + `npm run build` (Frontend) em cada push/PR.
+- [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts, nowcast e boletins regionais (`--all-regions`), valida todos os **15 Dagster asset checks** e publica novo snapshot em `data/published/`.
+- [deploy-pages.yml](.github/workflows/deploy-pages.yml): empacota `web/dist/` com os Parquets e JSONs (`manifest.json`, `profiles.json`, `bulletins.json`) de `data/published/` e publica gratuitamente no GitHub Pages.

@@ -1,0 +1,63 @@
+{
+  "published_at_utc": "2026-12-17T02:11:04.712217+00:00",
+  "latest_ipca_month": "2026-11",
+  "live_nowcast_month": "2026-12",
+  "as_of_date": "2026-12-16",
+  "total_size_mb": 1.6113,
+  "files": [
+    {
+      "filename": "dim_region.parquet",
+      "row_count": 17,
+      "size_bytes": 2865,
+      "sha256": "58da6d96f54b1c72157200fa8464e55a215ade4f34acbb9dab511ed611311629"
+    },
+    {
+      "filename": "fact_ipca_groups.parquet",
+      "row_count": 21165,
+      "size_bytes": 225107,
+      "sha256": "38170720683c6e6894142ccfba32badd2512c6bbd30f7e598e95bcaece8b8318"
+    },
+    {
+      "filename": "mart_shock_decomposition.parquet",
+      "row_count": 96795,
+      "size_bytes": 1306807,
+      "sha256": "239032ee641a4828d94bf1b4d4c08b1459a8bef9b2ea5652a7939ce0e5fd3c70"
+    },
+    {
+      "filename": "mart_diffusion_index.parquet",
+      "row_count": 1411,
+      "size_bytes": 19935,
+      "sha256": "8165f5afd9413f28dca10b6b4f8dc43ed115251365b8f78e7460d6e4d50a9e27"
+    },
+    {
+      "filename": "mart_income_gap.parquet",
+      "row_count": 1411,
+      "size_bytes": 75672,
+      "sha256": "38fe9b149640944fd366c3a14f850e810bf7efffd6be5a50fef1b236492fc4ad"
+    },
+    {
+      "filename": "mart_structural_shocks.parquet",
+      "row_count": 77,
+      "size_bytes": 8972,
+      "sha256": "a3de1e74b2b5e1639debf22a0e1cffa573b6ae659034a3ad5b59a215cf7613f7"
+    },
+    {
+      "filename": "mart_nowcast_runs.parquet",
+      "row_count": 354,
+      "size_bytes": 21008,
+      "sha256": "1e73ff54749d6570dde53c5ef165dcd088f31b99373ee9020292c4fc56cd1e40"
+    },
+    {
+      "filename": "mart_nowcast_group_forecasts.parquet",
+      "row_count": 531,
+      "size_bytes": 24548,
+      "sha256": "455470974436d736dffbad35a987dc290204ef340242f7e19a6f6116a4baaabc"
+    },
+    {
+      "filename": "mart_nowcast_metrics.parquet",
+      "row_count": 6,
+      "size_bytes": 4612,
+      "sha256": "133aa58ad7836c14b5877879220a9e508b4035a7e67bc87316bff48b0c885b43"
+    }
+  ]
+}
