@@ -1,4 +1,4 @@
-import { Activity, Award, BarChart3, Cpu, Layers, Scale } from "lucide-react";
+import { Activity, Award, BarChart3, Cpu, HelpCircle, Layers, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   queryRows,
@@ -136,6 +136,7 @@ export function TechnicalLayer({
   };
 
   const [selectedModel, setSelectedModel] = useState<string>("hierarchical_mintrace");
+  const [showMetricsGlossary, setShowMetricsGlossary] = useState(false);
   const [decompLevel, setDecompLevel] = useState<1 | 3 | 4>(1);
   const [selectedMonth, setSelectedMonth] = useState<string>("");
 
@@ -826,14 +827,50 @@ export function TechnicalLayer({
             {/* Leaderboard table */}
             <div className="mt-6 overflow-x-auto border-t border-stone-100 pt-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold tracking-wider text-stone-700 uppercase">
-                  Leaderboard Out-of-Time (Expansivo)
-                </h4>
-                <span className="text-[11px] text-stone-500">
-                  Skill positivo supera Focus em RMSE; Winkler menor indica bandas mais eficientes;
-                  DM p-valor testa significância (HLN vs. Focus)
-                </span>
+                <div>
+                  <h4 className="text-xs font-bold tracking-wider text-stone-700 uppercase">
+                    Leaderboard Out-of-Time (Expansivo)
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-stone-500">
+                    Clique em uma linha para alternar o modelo exibido no Fan Chart acima.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={showMetricsGlossary}
+                  onClick={() => setShowMetricsGlossary((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-100"
+                >
+                  <HelpCircle className="h-3.5 w-3.5 text-[#0F5C58]" />
+                  Entender métricas
+                </button>
               </div>
+
+              {showMetricsGlossary && (
+                <div className="mb-3 grid grid-cols-1 gap-2.5 rounded-xl border border-stone-200 bg-[#FAF8F5] p-3 text-[11px] text-stone-700 sm:grid-cols-3">
+                  <div>
+                    <div className="font-bold text-stone-900">RMSE &amp; Skill vs. Focus</div>
+                    <p className="mt-0.5 leading-relaxed text-stone-600">
+                      Erro quadrático médio fora da amostra (em p.p.). Skill positivo indica ganho
+                      percentual sobre a mediana de mercado do BCB Focus.
+                    </p>
+                  </div>
+                  <div>
+                    <div className="font-bold text-stone-900">Winkler Score (80%)</div>
+                    <p className="mt-0.5 leading-relaxed text-stone-600">
+                      Pontuação própria para intervalos conformes: combina largura da banda +
+                      penalidade quando o realizado cai fora. Quanto menor, mais eficiente.
+                    </p>
+                  </div>
+                  <div>
+                    <div className="font-bold text-stone-900">DM p-valor (HLN)</div>
+                    <p className="mt-0.5 leading-relaxed text-stone-600">
+                      Teste bilateral de Diebold-Mariano (com ajuste Harvey-Leybourne-Newbold) para
+                      verificar se a diferença de erro vs. Focus é estatisticamente significativa.
+                    </p>
+                  </div>
+                </div>
+              )}
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-stone-200 text-[11px] text-stone-500 uppercase">
@@ -852,12 +889,23 @@ export function TechnicalLayer({
                 <tbody className="divide-y divide-stone-100 tabular-nums">
                   {leaderboard.map((row) => {
                     const isBest = row.model_name === bestModelName;
+                    const isSelected = row.model_name === selectedModel;
                     return (
                       <tr
                         key={row.model_name}
-                        className={
-                          row.model_name === selectedModel ? "bg-teal-50/70 font-medium" : ""
-                        }
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedModel(row.model_name)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedModel(row.model_name);
+                          }
+                        }}
+                        className={`cursor-pointer transition focus-visible:bg-teal-50 focus-visible:outline-none ${
+                          isSelected ? "bg-teal-50/70 font-medium" : "hover:bg-stone-50"
+                        }`}
                       >
                         <td className="py-2.5 pr-4 font-semibold text-stone-900">
                           <div className="flex items-center gap-2">

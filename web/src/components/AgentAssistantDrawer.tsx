@@ -7,10 +7,11 @@ import {
   Send,
   Settings2,
   Sparkles,
+  Trash2,
   Wrench,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   askGeminiByok,
   routeAndAnswerQuestion,
@@ -31,6 +32,7 @@ interface AgentAssistantDrawerProps {
   open: boolean;
   onClose: () => void;
   context: AgentContextSnapshot;
+  activeLayer?: "citizen" | "technical";
   initialPrompt?: string | null;
 }
 
@@ -71,6 +73,7 @@ export function AgentAssistantDrawer({
   open,
   onClose,
   context,
+  activeLayer = "citizen",
 }: AgentAssistantDrawerProps) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -79,16 +82,35 @@ export function AgentAssistantDrawer({
   const [geminiKey, setGeminiKey] = useState("");
   const [expandedToolsId, setExpandedToolsId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
-  const starterQuestions = [
-    `Por que minha inflação deu diferente do IPCA em ${context.region.region_name}?`,
-    `Quais produtos mais subiram em ${context.region.region_name}?`,
-    "Compare São Paulo com Rio de Janeiro",
-    "Por que educação sobe tanto em fevereiro?",
-    "Qual a previsão de inflação para o próximo mês?",
-    "E se a gasolina subir 15% e a luz subir 12%?",
-  ];
+  const starterQuestions =
+    activeLayer === "technical"
+      ? [
+          "Qual a previsão de inflação para o próximo mês?",
+          `Quais produtos mais subiram em ${context.region.region_name}?`,
+          "Compare São Paulo com Rio de Janeiro",
+          "Por que educação sobe tanto em fevereiro?",
+          `Por que minha inflação deu diferente do IPCA em ${context.region.region_name}?`,
+          "E se a gasolina subir 15% e a luz subir 12%?",
+        ]
+      : [
+          `Por que minha inflação deu diferente do IPCA em ${context.region.region_name}?`,
+          `Quais produtos mais subiram em ${context.region.region_name}?`,
+          "Compare São Paulo com Rio de Janeiro",
+          "Por que educação sobe tanto em fevereiro?",
+          "Qual a previsão de inflação para o próximo mês?",
+          "E se a gasolina subir 15% e a luz subir 12%?",
+        ];
 
   const handleSend = async (rawQuestion?: string) => {
     const text = (rawQuestion ?? input).trim();
@@ -136,10 +158,15 @@ export function AgentAssistantDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-stone-950/40 backdrop-blur-[1px]">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex justify-end bg-stone-950/40 backdrop-blur-[1px]"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className="flex h-full w-full max-w-lg flex-col bg-[#FAF8F5] shadow-2xl"
         role="dialog"
+        aria-modal="true"
         aria-label="Assistente Pergunte aos Dados"
       >
         {/* Header */}
@@ -161,6 +188,20 @@ export function AgentAssistantDrawer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([]);
+                  setExpandedToolsId(null);
+                }}
+                title="Limpar conversa"
+                aria-label="Limpar conversa"
+                className="rounded-lg p-2 text-teal-100 transition hover:bg-white/10 hover:text-white"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowSettings((s) => !s)}

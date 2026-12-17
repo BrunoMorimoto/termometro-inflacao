@@ -9,8 +9,11 @@ import {
   formatMonthLong,
   formatMonthMedium,
   formatMonthShort,
+  formatBrlInput,
+  parseBrlInput,
   rebalanceWeightsLocked,
 } from "../format";
+import { buildShareSummaryText } from "../shareCard";
 
 describe("pt-BR formatters & IBGE cleanup", () => {
   it("formats calendar months cleanly with live suffix support", () => {
@@ -69,5 +72,57 @@ describe("rebalanceWeightsLocked", () => {
     expect(next["7445"]).toBeCloseTo(10, 6);
     const total = Object.values(next).reduce((a, b) => a + b, 0);
     expect(total).toBeCloseTo(100, 6);
+  });
+
+  it("keeps explicitly pinned groups untouched while scaling remaining groups", () => {
+    const start: Record<string, number> = {
+      "7170": 30,
+      "7445": 20,
+      "7486": 10,
+      "7558": 10,
+      "7625": 10,
+      "7660": 5,
+      "7712": 5,
+      "7766": 5,
+      "7786": 5,
+    };
+    const pinned = new Set(["7445"]);
+    const next = rebalanceWeightsLocked(start, "7170", 40, codes, pinned);
+    expect(next["7445"]).toBe(20);
+    expect(next["7170"]).toBe(40);
+    const total = Object.values(next).reduce((a, b) => a + b, 0);
+    expect(total).toBeCloseTo(100, 6);
+    // Remaining sum without 7170 (40) and pinned 7445 (20) is 40 (down from 50 -> factor 0.8)
+    expect(next["7625"]).toBeCloseTo(8, 6);
+  });
+});
+
+describe("BRL input parser & share summary", () => {
+  it("parses and formats pt-BR budget inputs while allowing empty clears", () => {
+    expect(parseBrlInput("")).toBeNull();
+    expect(parseBrlInput("0")).toBeNull();
+    expect(parseBrlInput("4.500")).toBe(4500);
+    expect(parseBrlInput("12500")).toBe(12500);
+    expect(formatBrlInput(4500)).toContain("4.500");
+  });
+
+  it("builds a clean WhatsApp/LinkedIn summary with profile and share link", () => {
+    const text = buildShareSummaryText({
+      regionName: "São Paulo",
+      profileLabel: "Baixa Renda",
+      horizonMonths: 12,
+      cumPersonalPct: 5.4,
+      cumOfficialPct: 5.0,
+      deltaPp: 0.4,
+      budgetBrl: 4500,
+      monthlyImpactBrl: 243,
+      topDriverLabel: "Alimentação e bebidas",
+      topDriverBrl: 110,
+      shareUrl: "https://brunomorimoto.github.io/termometro-inflacao/?region=3501",
+    });
+    expect(text).toContain("São Paulo");
+    expect(text).toContain("5,40%");
+    expect(text).toContain("+0,40 p.p.");
+    expect(text).toContain("https://brunomorimoto.github.io/termometro-inflacao/?region=3501");
   });
 });

@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AgentTraceStep, BulletinItem } from "../lib/duckdb";
 import { formatDatePtBr, formatMonthMedium } from "../lib/format";
 
@@ -99,6 +99,10 @@ export function MultiAgentBulletin({
   const [inspectorOpen, setInspectorOpen] = useState(defaultExpanded);
   const [selectedStepIdx, setSelectedStepIdx] = useState(0);
   const [activeAuditTab, setActiveAuditTab] = useState<"trace" | "numbers">("trace");
+
+  useEffect(() => {
+    setSelectedStepIdx(0);
+  }, [bulletin?.bulletin_id]);
 
   if (!bulletin) return null;
 

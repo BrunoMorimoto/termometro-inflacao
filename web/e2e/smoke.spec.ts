@@ -15,7 +15,8 @@ test("smoke: DuckDB-WASM boots Citizen, Technical (DM/Winkler) and Agent Assista
 
   await page.goto("/");
 
-  // 1. Citizen Layer boots via DuckDB-WASM and renders verdict KPIs + Gemini bulletin
+  // 1. Citizen Layer boots via DuckDB-WASM with above-the-fold live mini-verdict + KPIs + bulletin
+  await expect(page.getByText(/Veredito ao vivo/i)).toBeVisible();
   await expect(page.getByText(/O veredito do seu bolso/i)).toBeVisible();
   await expect(page.getByText(/Boletim Mensal Verificado por Agentes/i)).toBeVisible();
 
@@ -28,17 +29,26 @@ test("smoke: DuckDB-WASM boots Citizen, Technical (DM/Winkler) and Agent Assista
   expect(firstBox!.width).toBeGreaterThan(100);
   expect(firstBox!.height).toBeGreaterThan(100);
 
-  // 2. Lazy-load Technical Layer & verify Nowcast Fan Chart + Diebold-Mariano / Winkler table
-  await page.getByRole("button", { name: /Técnico · Portfólio/i }).click();
+  // 2. Lazy-load Technical Layer, click Leaderboard row & toggle metrics glossary
+  await page.getByRole("tab", { name: /Técnico · Portfólio/i }).click();
   await expect(page.getByText(/Leaderboard Out-of-Time \(Expansivo\)/i)).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /Winkler 80%/i })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: /DM p-valor/i })).toBeVisible();
 
-  // 3. Lazy-load Agent Assistant Drawer and run a deterministic DuckDB-WASM tool call
+  await page.getByRole("button", { name: /Entender métricas/i }).click();
+  await expect(page.getByText(/Winkler Score \(80%\)/i)).toBeVisible();
+
+  await page.getByRole("button", { name: /U-MIDAS Ridge \(Direto\)/i }).click();
+  await expect(page.locator("select").last()).toHaveValue("umidas_ridge");
+
+  // 3. Lazy-load contextual Agent Assistant Drawer, run SQL tool call & test clear chat
   await page.getByRole("button", { name: /Pergunte aos Dados/i }).click();
   await expect(page.getByText(/Pergunte ao Termômetro/i)).toBeVisible();
-  await page.getByRole("button", { name: /Por que minha inflação deu diferente/i }).click();
+  await page.getByRole("button", { name: /Qual a previsão de inflação para o próximo mês\?/i }).click();
   await expect(page.getByText(/tool\(s\) executada\(s\) no DuckDB-WASM/i)).toBeVisible();
+
+  await page.getByRole("button", { name: /Limpar conversa/i }).click();
+  await expect(page.getByText(/tool\(s\) executada\(s\) no DuckDB-WASM/i)).toHaveCount(0);
 
   expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual([]);
   expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);

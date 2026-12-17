@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ArrowRight,
   Bot,
   Briefcase,
@@ -6,7 +7,11 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Flame,
+  ImageDown,
+  Link2,
+  Lock,
   MapPin,
   RotateCcw,
   Scale,
@@ -15,10 +20,11 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Unlock,
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PersonalSummarySnapshot } from "../lib/agentTools";
 import { queryRows, type BulletinItem, type RegionRow } from "../lib/duckdb";
 import {
@@ -26,10 +32,13 @@ import {
   fmtBrlSigned,
   fmtPct,
   fmtPp,
+  formatBrlInput,
   formatMonthMedium,
   formatMonthShort,
+  parseBrlInput,
   rebalanceWeightsLocked,
 } from "../lib/format";
+import { buildShareSummaryText, downloadShareCardPng } from "../lib/shareCard";
 import {
   HOUSEHOLD_PROFILES,
   IPCA_GROUPS,
@@ -96,6 +105,7 @@ interface CitizenLayerProps {
   onChangeHorizon: (months: number) => void;
   onCopyShareUrl: () => void;
   copiedLink: boolean;
+  shareUrl?: string;
   onOpenAssistant: () => void;
   onNavigateTechnical: () => void;
   onComputedChange?: (snapshot: CitizenComputedState) => void;
@@ -153,6 +163,7 @@ export function CitizenLayer({
   onChangeHorizon,
   onCopyShareUrl,
   copiedLink,
+  shareUrl,
   onOpenAssistant,
   onNavigateTechnical,
   onComputedChange,
@@ -166,6 +177,11 @@ export function CitizenLayer({
 
   const [showCustomSliders, setShowCustomSliders] = useState<boolean>(Boolean(customWeights));
   const [evolutionMode, setEvolutionMode] = useState<"base1000" | "monthly">("base1000");
+  const [budgetText, setBudgetText] = useState<string>(() => formatBrlInput(budgetBrl));
+  const [pinnedGroups, setPinnedGroups] = useState<Set<string>>(() => new Set());
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const shareMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Pocket shock simulator sliders (%)
   const [fuelShock, setFuelShock] = useState(15);
@@ -176,6 +192,24 @@ export function CitizenLayer({
   useEffect(() => {
     if (customWeights) setShowCustomSliders(true);
   }, [customWeights]);
+
+  useEffect(() => {
+    const currentParsed = parseBrlInput(budgetText);
+    if (currentParsed === null || Math.round(currentParsed) !== Math.round(budgetBrl)) {
+      setBudgetText(formatBrlInput(budgetBrl));
+    }
+  }, [budgetBrl]);
+
+  useEffect(() => {
+    if (!shareMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
+        setShareMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [shareMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -664,9 +698,32 @@ export function CitizenLayer({
 
   const handleSliderChange = (groupCode: string, nextVal: number) => {
     const allCodes = IPCA_GROUPS.map((g) => g.code);
-    const rebalanced = rebalanceWeightsLocked(activeWeights, groupCode, nextVal, allCodes);
+    const rebalanced = rebalanceWeightsLocked(
+      activeWeights,
+      groupCode,
+      nextVal,
+      allCodes,
+      pinnedGroups
+    );
     onChangeCustomWeights(rebalanced);
   };
+
+  const toggleGroupPin = (groupCode: string) => {
+    setPinnedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupCode)) {
+        next.delete(groupCode);
+      } else if (next.size < IPCA_GROUPS.length - 2) {
+        next.add(groupCode);
+      }
+      return next;
+    });
+  };
+
+  const totalWeightsPct = useMemo(
+    () => activeGroups.reduce((acc, g) => acc + (activeWeights[g.code] ?? 0), 0),
+    [activeGroups, activeWeights]
+  );
 
   if (loading && factRows.length === 0) {
     return (
@@ -683,7 +740,44 @@ export function CitizenLayer({
     1,
     ...personalStats.topDrivers.slice(0, 3).map((d) => Math.abs(d.monthlyBrl))
   );
+  const maxReliefAbs = Math.max(
+    1,
+    ...personalStats.reliefDrivers.slice(0, 3).map((d) => Math.abs(d.monthlyBrl))
+  );
   const aboveLocal = personalStats.deltaRegionalPp >= 0;
+
+  const currentSharePayload = {
+    regionName: region.region_name,
+    profileLabel: activeProfileLabel,
+    horizonMonths,
+    cumPersonalPct: personalStats.cumPersonal,
+    cumOfficialPct: personalStats.cumRegional,
+    deltaPp: personalStats.deltaRegionalPp,
+    budgetBrl,
+    monthlyImpactBrl: personalStats.budgetImpactBrl,
+    topDriverLabel: personalStats.topDrivers[0]?.fullLabel ?? "Alimentação e bebidas",
+    topDriverBrl: personalStats.topDrivers[0]?.monthlyBrl ?? 0,
+    shareUrl: shareUrl || window.location.href,
+  };
+
+  const handleCopyRichSummary = async () => {
+    const text = buildShareSummaryText(currentSharePayload);
+    try {
+      await navigator.clipboard.writeText(text);
+      setShareFeedback("Resumo + link copiado!");
+      setTimeout(() => setShareFeedback(null), 2200);
+    } catch {
+      window.prompt("Copie o resumo do seu cálculo:", text);
+    }
+    setShareMenuOpen(false);
+  };
+
+  const handleDownloadCard = () => {
+    downloadShareCardPng(currentSharePayload);
+    setShareFeedback("Card PNG baixado!");
+    setTimeout(() => setShareFeedback(null), 2200);
+    setShareMenuOpen(false);
+  };
 
   return (
     <div className="space-y-8">
@@ -741,32 +835,52 @@ export function CitizenLayer({
                   <span className="text-[11px] text-stone-500">Para calcular em R$</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {BUDGET_PRESETS.map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => onChangeBudget(val)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        Math.round(budgetBrl) === val
-                          ? "bg-[#0F5C58] text-white"
-                          : "border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100"
-                      }`}
-                    >
-                      {fmtBrl(val, 0)}
-                    </button>
-                  ))}
+                  {BUDGET_PRESETS.map((val) => {
+                    const isPreset = Math.round(budgetBrl) === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={isPreset}
+                        onClick={() => {
+                          setBudgetText(formatBrlInput(val));
+                          onChangeBudget(val);
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-[#0F5C58] focus-visible:outline-none ${
+                          isPreset
+                            ? "bg-[#0F5C58] text-white"
+                            : "border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100"
+                        }`}
+                      >
+                        {fmtBrl(val, 0)}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="mt-2 flex items-center rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-1.5 focus-within:border-[#0F5C58] focus-within:bg-white">
                   <span className="mr-1.5 text-xs font-semibold text-stone-500">R$</span>
                   <input
-                    type="number"
-                    min={500}
-                    step={250}
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="4.500"
                     aria-label="Orçamento mensal personalizado em reais"
-                    value={budgetBrl}
+                    value={budgetText}
                     onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v > 0) onChangeBudget(v);
+                      const raw = e.target.value;
+                      setBudgetText(raw);
+                      const parsed = parseBrlInput(raw);
+                      if (parsed !== null && parsed >= 100) {
+                        onChangeBudget(parsed);
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseBrlInput(budgetText);
+                      if (parsed !== null && parsed >= 100) {
+                        setBudgetText(formatBrlInput(parsed));
+                        onChangeBudget(parsed);
+                      } else {
+                        setBudgetText(formatBrlInput(budgetBrl));
+                      }
                     }}
                     className="w-full bg-transparent text-sm font-semibold text-stone-900 tabular-nums focus:outline-none"
                   />
@@ -787,8 +901,9 @@ export function CitizenLayer({
                     <button
                       key={h}
                       type="button"
+                      aria-pressed={horizonMonths === h}
                       onClick={() => onChangeHorizon(h as number)}
-                      className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                      className={`rounded-lg py-1.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-[#0F5C58] focus-visible:outline-none ${
                         horizonMonths === h
                           ? "bg-stone-900 text-white"
                           : "border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100"
@@ -814,14 +929,50 @@ export function CitizenLayer({
                 </h2>
               </div>
 
-              <button
-                type="button"
-                onClick={onCopyShareUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[#0F5C58]" />
-                {copiedLink ? "Link copiado!" : "Compartilhar meu cálculo"}
-              </button>
+              <div className="relative" ref={shareMenuRef}>
+                <button
+                  type="button"
+                  aria-expanded={shareMenuOpen}
+                  onClick={() => setShareMenuOpen((o) => !o)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 focus-visible:ring-2 focus-visible:ring-[#0F5C58] focus-visible:outline-none"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-[#0F5C58]" />
+                  {shareFeedback ?? (copiedLink ? "Link copiado!" : "Compartilhar cálculo")}
+                  <ChevronDown className="h-3 w-3 text-stone-400" />
+                </button>
+
+                {shareMenuOpen && (
+                  <div className="absolute right-0 z-20 mt-1.5 w-64 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={handleCopyRichSummary}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-800 hover:bg-[#FAF8F5]"
+                    >
+                      <Copy className="h-3.5 w-3.5 text-[#0F5C58]" />
+                      Copiar resumo + link (WhatsApp)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCopyShareUrl();
+                        setShareMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-800 hover:bg-[#FAF8F5]"
+                    >
+                      <Link2 className="h-3.5 w-3.5 text-stone-500" />
+                      Copiar apenas link do perfil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadCard}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-800 hover:bg-[#FAF8F5]"
+                    >
+                      <ImageDown className="h-3.5 w-3.5 text-[#C84B31]" />
+                      Baixar card imagem (PNG)
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -832,8 +983,12 @@ export function CitizenLayer({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => onSelectProfile(p.id)}
-                    className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setPinnedGroups(new Set());
+                      onSelectProfile(p.id);
+                    }}
+                    className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition focus-visible:ring-2 focus-visible:ring-[#0F5C58] focus-visible:outline-none ${
                       selected
                         ? "border-[#0F5C58] bg-teal-50/50 ring-1 ring-[#0F5C58]"
                         : "border-stone-200 bg-[#FAF8F5]/60 hover:border-stone-300 hover:bg-white"
@@ -896,17 +1051,23 @@ export function CitizenLayer({
                   )}
                 </button>
 
-                {customWeights && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSelectProfile(profileId === "custom" ? "low_income_pof" : profileId)
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
-                  >
-                    <RotateCcw className="h-3 w-3" /> Voltar para perfil padrão
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 tabular-nums">
+                    Soma: {totalWeightsPct.toFixed(1).replace(".", ",")}%
+                  </span>
+                  {customWeights && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinnedGroups(new Set());
+                        onSelectProfile(profileId === "custom" ? "low_income_pof" : profileId);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Voltar para perfil padrão
+                    </button>
+                  )}
+                </div>
               </div>
 
               {showCustomSliders && (
@@ -914,24 +1075,55 @@ export function CitizenLayer({
                   {activeGroups.map((g) => {
                     const pct = activeWeights[g.code] ?? 0;
                     const brl = (budgetBrl * pct) / 100;
+                    const isPinned = pinnedGroups.has(g.code);
                     return (
-                      <div key={g.code} className="rounded-lg bg-white p-2.5 ring-1 ring-stone-200/70">
-                        <div className="flex items-baseline justify-between gap-1 text-xs">
+                      <div
+                        key={g.code}
+                        className={`rounded-lg bg-white p-2.5 ring-1 ${
+                          isPinned ? "ring-amber-300" : "ring-stone-200/70"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-xs">
                           <span className="font-semibold text-stone-800" title={g.label}>
                             {g.shortLabel}
                           </span>
-                          <span className="font-mono text-[11px] font-bold text-[#0F5C58] tabular-nums">
-                            {pct.toFixed(1).replace(".", ",")}% · {fmtBrl(brl, 0)}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-bold text-[#0F5C58] tabular-nums">
+                              {pct.toFixed(1).replace(".", ",")}% · {fmtBrl(brl, 0)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroupPin(g.code)}
+                              disabled={!isPinned && pinnedGroups.size >= IPCA_GROUPS.length - 2}
+                              title={
+                                isPinned
+                                  ? "Destravar peso deste grupo"
+                                  : "Travar peso enquanto ajusta os demais"
+                              }
+                              aria-label={isPinned ? `Destravar ${g.shortLabel}` : `Travar ${g.shortLabel}`}
+                              className={`rounded p-1 transition ${
+                                isPinned
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-30"
+                              }`}
+                            >
+                              {isPinned ? (
+                                <Lock className="h-3 w-3" />
+                              ) : (
+                                <Unlock className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
                         </div>
                         <input
                           type="range"
                           min={0}
                           max={60}
                           step={0.5}
+                          disabled={isPinned}
                           value={Number(pct.toFixed(1))}
                           onChange={(e) => handleSliderChange(g.code, Number(e.target.value))}
-                          className="editorial-range mt-2 w-full"
+                          className="editorial-range mt-2 w-full disabled:opacity-50"
                         />
                       </div>
                     );
@@ -945,10 +1137,51 @@ export function CitizenLayer({
             </p>
           </div>
         </div>
+
+        {/* Above-the-fold Live Mini-Verdict + Quick Anchors */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0B3B3A] px-4 py-3 text-white">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            <span className="font-semibold text-teal-100/90">
+              Veredito ao vivo ({horizonMonths}m · {region.region_name}):
+            </span>
+            <span className="font-editorial text-lg font-semibold text-white tabular-nums">
+              {fmtPct(personalStats.cumPersonal)}
+            </span>
+            <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-amber-200 tabular-nums">
+              {fmtPp(personalStats.deltaRegionalPp)} vs. oficial
+            </span>
+            <span className="font-semibold text-amber-300 tabular-nums">
+              {fmtBrlSigned(personalStats.budgetImpactBrl, 0)}/mês no orçamento
+            </span>
+          </div>
+
+          <nav aria-label="Navegação rápida" className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {[
+              ["#sec-veredito", "Veredito"],
+              ["#sec-graficos", "Gráficos"],
+              ["#sec-simulador", "Simulador"],
+              ["#sec-boletim", "Boletim"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-semibold text-teal-50 transition hover:bg-white/20"
+              >
+                {label}
+                {href === "#sec-veredito" && <ArrowDown className="h-3 w-3" />}
+              </a>
+            ))}
+          </nav>
+        </div>
       </section>
 
       {/* STEP 3: THE POCKET VERDICT */}
-      <section className="space-y-5">
+      <section
+        id="sec-veredito"
+        className={`scroll-mt-20 space-y-5 transition-opacity duration-200 ${
+          loading ? "opacity-60" : "opacity-100"
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0F5C58] text-xs font-bold text-white">
@@ -1178,6 +1411,10 @@ export function CitizenLayer({
             <div className="space-y-3">
               {personalStats.reliefDrivers.slice(0, 3).map((d) => {
                 const isDrop = d.monthlyBrl < 0;
+                const widthPct = Math.max(
+                  4,
+                  Math.min(100, (Math.abs(d.monthlyBrl) / maxReliefAbs) * 100)
+                );
                 return (
                   <div key={d.code} className="rounded-xl bg-[#FAF8F5] p-3">
                     <div className="flex items-baseline justify-between gap-2">
@@ -1193,6 +1430,12 @@ export function CitizenLayer({
                     <div className="mt-1 flex items-center justify-between text-[11px] text-stone-500 tabular-nums">
                       <span>Peso no orçamento: {d.weight.toFixed(1).replace(".", ",")}%</span>
                       <span>Variação no período: {fmtPct(d.cumPct, 2, true)}</span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                      <div
+                        className={`h-full rounded-full ${isDrop ? "bg-blue-600" : "bg-stone-400"}`}
+                        style={{ width: `${widthPct}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -1282,7 +1525,12 @@ export function CitizenLayer({
       </section>
 
       {/* STORYTELLING CHARTS */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <section
+        id="sec-graficos"
+        className={`scroll-mt-20 grid grid-cols-1 gap-6 transition-opacity duration-200 lg:grid-cols-12 ${
+          loading ? "opacity-60" : "opacity-100"
+        }`}
+      >
         <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-7">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -1339,7 +1587,10 @@ export function CitizenLayer({
       </section>
 
       {/* POCKET SHOCK SIMULATOR */}
-      <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+      <section
+        id="sec-simulador"
+        className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -1356,21 +1607,33 @@ export function CitizenLayer({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {SHOCK_PRESETS.map((presetBtn) => (
-              <button
-                key={presetBtn.id}
-                type="button"
-                onClick={() => {
-                  setFuelShock(presetBtn.fuel);
-                  setEnergyShock(presetBtn.energy);
-                  setFoodShock(presetBtn.food);
-                  setRentShock(presetBtn.rent);
-                }}
-                className="rounded-lg border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-[#C84B31] hover:bg-orange-50/50 hover:text-[#C84B31]"
-              >
-                {presetBtn.label}
-              </button>
-            ))}
+            {SHOCK_PRESETS.map((presetBtn) => {
+              const isActivePreset =
+                fuelShock === presetBtn.fuel &&
+                energyShock === presetBtn.energy &&
+                foodShock === presetBtn.food &&
+                rentShock === presetBtn.rent;
+              return (
+                <button
+                  key={presetBtn.id}
+                  type="button"
+                  aria-pressed={isActivePreset}
+                  onClick={() => {
+                    setFuelShock(presetBtn.fuel);
+                    setEnergyShock(presetBtn.energy);
+                    setFoodShock(presetBtn.food);
+                    setRentShock(presetBtn.rent);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-[#C84B31] focus-visible:outline-none ${
+                    isActivePreset
+                      ? "border-[#C84B31] bg-[#C84B31] text-white"
+                      : "border-stone-200 bg-[#FAF8F5] text-stone-700 hover:border-[#C84B31] hover:bg-orange-50/50 hover:text-[#C84B31]"
+                  }`}
+                >
+                  {presetBtn.label}
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => {
@@ -1450,12 +1713,14 @@ export function CitizenLayer({
       </section>
 
       {/* MULTI-AGENT VERIFIED EDITORIAL BULLETIN */}
-      <MultiAgentBulletin
-        bulletin={bulletin}
-        accentLabel="Boletim Mensal Verificado por Agentes"
-        subtitle="Produzido em grafo LangGraph e auditado número a número contra o DuckDB oficial."
-        onNavigateToArchitecture={onNavigateTechnical}
-      />
+      <div id="sec-boletim" className="scroll-mt-20">
+        <MultiAgentBulletin
+          bulletin={bulletin}
+          accentLabel="Boletim Mensal Verificado por Agentes"
+          subtitle="Produzido em grafo LangGraph e auditado número a número contra o DuckDB oficial."
+          onNavigateToArchitecture={onNavigateTechnical}
+        />
+      </div>
     </div>
   );
 }

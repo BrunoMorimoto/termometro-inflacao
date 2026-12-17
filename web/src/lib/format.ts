@@ -101,34 +101,76 @@ export function fmtBrlSigned(val: number | null | undefined, fractionDigits = 0)
   return formatted;
 }
 
+export function parseBrlInput(raw: string): number | null {
+  const cleaned = raw.replace(/[^\d.,]/g, "").trim();
+  if (!cleaned) return null;
+  let normalized = cleaned;
+  if (cleaned.includes(",")) {
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else {
+    const dotCount = (cleaned.match(/\./g) ?? []).length;
+    if (dotCount > 1 || (dotCount === 1 && /\.\d{3}$/.test(cleaned))) {
+      normalized = cleaned.replace(/\./g, "");
+    }
+  }
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num;
+}
+
+export function formatBrlInput(val: number): string {
+  if (!Number.isFinite(val) || val <= 0) return "";
+  return Math.round(val).toLocaleString("pt-BR");
+}
+
 /**
- * Rebalance all category weights so the dragged group keeps its exact `nextVal`
- * while the remaining groups scale proportionally to fill `100 - nextVal`.
+ * Rebalance unpinned category weights so the dragged group keeps `nextVal` (clamped to
+ * remaining room outside `pinnedCodes`) while unpinned groups scale proportionally to fill 100%.
  */
 export function rebalanceWeightsLocked(
   current: Record<string, number>,
   changedCode: string,
   nextVal: number,
-  allCodes: string[]
+  allCodes: string[],
+  pinnedCodes?: ReadonlySet<string>
 ): Record<string, number> {
-  const clamped = Math.max(0, Math.min(100, Number.isFinite(nextVal) ? nextVal : 0));
-  const remainingTarget = 100 - clamped;
-  const others = allCodes.filter((code) => code !== changedCode);
-  const currentOthersSum = others.reduce(
+  const fixedCodes = allCodes.filter(
+    (code) => code !== changedCode && Boolean(pinnedCodes?.has(code))
+  );
+  const adjustableOthers = allCodes.filter(
+    (code) => code !== changedCode && !pinnedCodes?.has(code)
+  );
+
+  const out: Record<string, number> = {};
+  let pinnedSum = 0;
+  for (const code of fixedCodes) {
+    const w = Math.max(0, Number(current[code] ?? 0));
+    out[code] = w;
+    pinnedSum += w;
+  }
+
+  const maxRoom = Math.max(0, 100 - pinnedSum);
+  const clamped = Math.max(0, Math.min(maxRoom, Number.isFinite(nextVal) ? nextVal : 0));
+
+  if (adjustableOthers.length === 0) {
+    out[changedCode] = maxRoom;
+    return out;
+  }
+
+  out[changedCode] = clamped;
+  const remainingTarget = Math.max(0, maxRoom - clamped);
+  const currentOthersSum = adjustableOthers.reduce(
     (acc, code) => acc + Math.max(0, Number(current[code] ?? 0)),
     0
   );
 
-  const out: Record<string, number> = { [changedCode]: clamped };
-  if (others.length === 0) return { [changedCode]: 100 };
-
   if (currentOthersSum <= 1e-9) {
-    const share = remainingTarget / others.length;
-    for (const code of others) out[code] = share;
+    const share = remainingTarget / adjustableOthers.length;
+    for (const code of adjustableOthers) out[code] = share;
     return out;
   }
 
-  for (const code of others) {
+  for (const code of adjustableOthers) {
     const w = Math.max(0, Number(current[code] ?? 0));
     out[code] = (w / currentOthersSum) * remainingTarget;
   }
