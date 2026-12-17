@@ -33,11 +33,13 @@ Consulte a documentação completa de arquitetura, contratos de dados e decisõe
 
 Avaliação estritamente expansiva fora da amostra (`2022-02` a `2026-11`) com higiene de *vintage* sobre o IPCA Brasil, usando foco *ragged-edge* para incorporar o IPCA-15 (`7062`) apenas quando já divulgado até a data de corte:
 
-| Modelo | RMSE (p.p.) | MAE (p.p.) | Direção (%) | Cobertura 80% / 95% | Skill vs. Focus |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **U-MIDAS Ridge (Direto)** | **0,1152** | 0,0893 | **96,6%** | 93,5% / 95,7% | **+6,37%** |
-| **U-MIDAS + MinTrace (Hierárquico)** | 0,1182 | **0,0880** | 94,8% | **95,7% / 97,8%** | **+3,94%** |
-| **BCB Focus (Mediana)** | 0,1231 | 0,0843 | 96,6% | 87,0% / 95,7% | 0,00% |
+| Modelo | RMSE (p.p.) | MAE (p.p.) | Direção (%) | Cobertura 80% / 95% | Winkler 80% | DM p-valor vs. Focus | Skill vs. Focus |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **U-MIDAS Ridge (Direto)** | **0,1152** | 0,0893 | **96,6%** | 93,5% / 95,7% | 0,3984 | 0,739 | **+6,37%** |
+| **U-MIDAS + MinTrace (Hierárquico)** | 0,1182 | **0,0880** | 94,8% | **95,7% / 97,8%** | **0,3899** | 0,835 | **+3,94%** |
+| **BCB Focus (Mediana)** | 0,1231 | 0,0843 | 96,6% | 87,0% / 95,7% | 0,4342 | — (ref.) | 0,00% |
+
+> **Leitura estatística:** Em 58 meses *out-of-time*, `U-MIDAS Ridge` e `U-MIDAS + MinTrace` atingem RMSE pontual menor que a mediana Focus (`+6,37%` e `+3,94%` de skill), com teste de **Diebold-Mariano ajustado por Harvey-Leybourne-Newbold** (`DM p > 0,70`) mostrando paridade estatística com o consenso de mercado, enquanto o **Winkler Score 80% (`0,3899` vs. `0,4342`)** e **95% (`0,5115` vs. `0,8391`)** evidenciam bandas conformes substancialmente mais eficientes e calibradas.
 
 ## Fontes Oficiais Abertas
 
@@ -121,10 +123,11 @@ npm install
 npm run test     # Testes unitários (Vitest)
 npm run dev      # Desenvolvimento local (http://localhost:5173)
 npm run build    # Typecheck + build de produção em web/dist/
+npm run test:e2e # Smoke test E2E no Chromium com DuckDB-WASM (Playwright)
 ```
 
 ## Automação no GitHub Actions
 
-- [ci.yml](.github/workflows/ci.yml): executa `ruff check` + `pytest -v` (Python) e `npm run test` + `npm run build` (Frontend) em cada push/PR.
-- [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts, nowcast e boletins regionais (`--all-regions`), valida todos os **15 Dagster asset checks** e publica novo snapshot em `data/published/`.
-- [deploy-pages.yml](.github/workflows/deploy-pages.yml): empacota `web/dist/` com os Parquets e JSONs (`manifest.json`, `profiles.json`, `bulletins.json`) de `data/published/` e publica gratuitamente no GitHub Pages.
+- [ci.yml](.github/workflows/ci.yml): executa `ruff check` + `pytest -v` (Python) e `npm run test` + `npm run build` + smoke test E2E no Chromium (`Playwright` validando inicialização do DuckDB-WASM, gráficos e tool calling) em cada push/PR.
+- [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts e nowcast, valida os **15 Dagster asset checks**, compara hashes SHA-256 dos Parquets publicados e só regenera os 18 boletins Gemini e faz commit quando há dado oficial novo.
+- [deploy-pages.yml](.github/workflows/deploy-pages.yml): empacota `web/dist/` com os Parquets e JSONs (`manifest.json`, `profiles.json`, `bulletins.json`) de `data/published/` e publica no GitHub Pages em pushes na `main` ou automaticamente via `workflow_run` após atualização semanal de dados.

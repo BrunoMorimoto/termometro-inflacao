@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 12 * * 1"
   workflow_dispatch:
+    inputs:
+      force_bulletins:
+        description: "Force regenerating Gemini bulletins even when Parquet hashes did not change"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -33,12 +39,34 @@ jobs:
       - name: Run U-MIDAS + MinTrace + Conformal nowcasting
         run: uv run termometro-inflacao run-nowcast
 
+      - name: Export data snapshot and detect Parquet changes
+        id: detect_changes
+        run: |
+          uv run termometro-inflacao publish-snapshot --no-sync-web-public
+          uv run python -c "
+          import json, os, subprocess
+          new_m = json.load(open('data/published/manifest.json', encoding='utf-8'))
+          new_hashes = {f['filename']: f['sha256'] for f in new_m['files']}
+          try:
+              old_raw = subprocess.check_output(['git', 'show', 'HEAD:data/published/manifest.json'], text=True)
+              old_m = json.loads(old_raw)
+              old_hashes = {f['filename']: f['sha256'] for f in old_m['files']}
+          except Exception:
+              old_hashes = {}
+          changed = new_hashes != old_hashes
+          print(f'Parquet hashes changed: {changed}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'data_changed={str(changed).lower()}\n')
+          "
+
       - name: Generate and fact-check editorial bulletins
+        if: ${{ steps.detect_changes.outputs.data_changed == 'true' || inputs.force_bulletins }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: uv run termometro-inflacao generate-bulletins --all-regions --writer-mode auto
 
-      - name: Export published web snapshot
+      - name: Refresh published manifest after bulletins
+        if: ${{ steps.detect_changes.outputs.data_changed == 'true' || inputs.force_bulletins }}
         run: uv run termometro-inflacao publish-snapshot --no-sync-web-public
 
       - name: Verify all 15 Dagster asset checks
@@ -53,6 +81,7 @@ jobs:
           "
 
       - name: Commit updated published snapshot if changed
+        if: ${{ steps.detect_changes.outputs.data_changed == 'true' || inputs.force_bulletins }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -63,3 +92,7 @@ jobs:
           else
             echo "No changes in data/published/."
           fi
+
+      - name: Report unchanged data skip
+        if: ${{ steps.detect_changes.outputs.data_changed != 'true' && !inputs.force_bulletins }}
+        run: echo "No official Parquet data changes detected; skipped Gemini bulletin regeneration and commit."

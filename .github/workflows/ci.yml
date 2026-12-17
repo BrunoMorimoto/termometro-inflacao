@@ -45,6 +45,12 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Stage published Parquet and JSON snapshot into web/public/data
+        run: |
+          mkdir -p web/public/data
+          cp data/published/*.parquet web/public/data/
+          cp data/published/*.json web/public/data/
+
       - name: Run frontend unit tests
         working-directory: web
         run: npm run test
@@ -52,3 +58,11 @@ jobs:
       - name: Typecheck and build web bundle
         working-directory: web
         run: npm run build
+
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E smoke test
+        working-directory: web
+        run: npm run test:e2e

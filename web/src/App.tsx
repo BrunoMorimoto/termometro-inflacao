@@ -1,8 +1,14 @@
 import { AlertCircle, Bot, Loader2, ShieldCheck, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AgentAssistantDrawer } from "./components/AgentAssistantDrawer";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { CitizenLayer, type CitizenComputedState } from "./components/CitizenLayer";
-import { TechnicalLayer, type TechnicalSubTab } from "./components/TechnicalLayer";
+import type { TechnicalSubTab } from "./components/TechnicalLayer";
+
+const TechnicalLayer = lazy(() =>
+  import("./components/TechnicalLayer").then((m) => ({ default: m.TechnicalLayer }))
+);
+const AgentAssistantDrawer = lazy(() =>
+  import("./components/AgentAssistantDrawer").then((m) => ({ default: m.AgentAssistantDrawer }))
+);
 import type { AgentContextSnapshot } from "./lib/agentTools";
 import {
   initDuckDB,
@@ -37,7 +43,12 @@ export default function App() {
   const [groupsCatalog, setGroupsCatalog] = useState<GroupMeta[]>(IPCA_GROUPS);
   const [copiedLink, setCopiedLink] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [hasOpenedAssistant, setHasOpenedAssistant] = useState(false);
   const [techSubTab, setTechSubTab] = useState<TechnicalSubTab>("nowcast");
+  const openAssistant = useCallback(() => {
+    setHasOpenedAssistant(true);
+    setAssistantOpen(true);
+  }, []);
 
   const [citizenComputed, setCitizenComputed] = useState<CitizenComputedState>({
     profileLabel:
@@ -204,7 +215,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setAssistantOpen(true)}
+              onClick={openAssistant}
               disabled={!ready}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5C58] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0B3B3A] disabled:opacity-50"
             >
@@ -306,7 +317,7 @@ export default function App() {
             onChangeHorizon={(h) => setUrlState((s) => ({ ...s, horizonMonths: h }))}
             onCopyShareUrl={handleCopyShareUrl}
             copiedLink={copiedLink}
-            onOpenAssistant={() => setAssistantOpen(true)}
+            onOpenAssistant={openAssistant}
             onNavigateTechnical={() => {
               setTechSubTab("nowcast");
               setLayer("technical");
@@ -315,15 +326,26 @@ export default function App() {
             onComputedChange={handleComputedChange}
           />
         ) : (
-          <TechnicalLayer
-            regions={regions}
-            region={activeRegion}
-            onSelectRegion={(code) => setUrlState((s) => ({ ...s, regionCode: code }))}
-            bulletin={technicalBulletin}
-            manifest={manifest}
-            activeSubTab={techSubTab}
-            onChangeSubTab={setTechSubTab}
-          />
+          <Suspense
+            fallback={
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-white p-14 text-stone-600 shadow-xs">
+                <Loader2 className="mb-3 h-6 w-6 animate-spin text-[#0F5C58]" />
+                <div className="text-sm font-medium text-stone-700">
+                  Carregando painel técnico...
+                </div>
+              </div>
+            }
+          >
+            <TechnicalLayer
+              regions={regions}
+              region={activeRegion}
+              onSelectRegion={(code) => setUrlState((s) => ({ ...s, regionCode: code }))}
+              bulletin={technicalBulletin}
+              manifest={manifest}
+              activeSubTab={techSubTab}
+              onChangeSubTab={setTechSubTab}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -354,11 +376,15 @@ export default function App() {
         </div>
       </footer>
 
-      <AgentAssistantDrawer
-        open={assistantOpen}
-        onClose={() => setAssistantOpen(false)}
-        context={agentContext}
-      />
+      {hasOpenedAssistant && (
+        <Suspense fallback={null}>
+          <AgentAssistantDrawer
+            open={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+            context={agentContext}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

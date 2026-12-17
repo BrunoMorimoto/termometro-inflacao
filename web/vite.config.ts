@@ -10,5 +10,16 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       exclude: ["@duckdb/duckdb-wasm"],
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            react: ["react", "react-dom", "lucide-react"],
+            echarts: ["echarts"],
+            duckdb: ["@duckdb/duckdb-wasm"],
+          },
+        },
+      },
+    },
   };
 });

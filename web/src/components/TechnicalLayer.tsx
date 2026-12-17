@@ -50,6 +50,10 @@ interface NowcastMetricRow extends Record<string, unknown> {
   directional_accuracy_pct: number;
   coverage_80_pct: number | null;
   coverage_95_pct: number | null;
+  winkler_80_pp: number | null;
+  winkler_95_pp: number | null;
+  dm_stat_vs_focus: number | null;
+  dm_pvalue_vs_focus: number | null;
   skill_vs_focus_pct: number;
 }
 
@@ -149,7 +153,8 @@ export function TechnicalLayer({
     Promise.all([
       queryRows<NowcastMetricRow>(
         `SELECT model_name, n_eval_months, rmse_pp, mae_pp, directional_accuracy_pct,
-                coverage_80_pct, coverage_95_pct, skill_vs_focus_pct
+                coverage_80_pct, coverage_95_pct, winkler_80_pp, winkler_95_pp,
+                dm_stat_vs_focus, dm_pvalue_vs_focus, skill_vs_focus_pct
          FROM mart_nowcast_metrics
          ORDER BY rmse_pp ASC`
       ),
@@ -820,12 +825,13 @@ export function TechnicalLayer({
 
             {/* Leaderboard table */}
             <div className="mt-6 overflow-x-auto border-t border-stone-100 pt-5">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-bold tracking-wider text-stone-700 uppercase">
                   Leaderboard Out-of-Time (Expansivo)
                 </h4>
                 <span className="text-[11px] text-stone-500">
-                  Skill positivo indica ganho percentual de RMSE sobre a mediana Focus
+                  Skill positivo supera Focus em RMSE; Winkler menor indica bandas mais eficientes;
+                  DM p-valor testa significância (HLN vs. Focus)
                 </span>
               </div>
               <table className="w-full border-collapse text-left text-xs">
@@ -838,6 +844,8 @@ export function TechnicalLayer({
                     <th className="py-2 px-3 font-semibold">Direção (%)</th>
                     <th className="py-2 px-3 font-semibold">Cob. 80%</th>
                     <th className="py-2 px-3 font-semibold">Cob. 95%</th>
+                    <th className="py-2 px-3 font-semibold">Winkler 80%</th>
+                    <th className="py-2 px-3 font-semibold">DM p-valor</th>
                     <th className="py-2 pl-3 font-semibold">Skill vs. Focus</th>
                   </tr>
                 </thead>
@@ -880,6 +888,27 @@ export function TechnicalLayer({
                           {row.coverage_95_pct !== null
                             ? `${row.coverage_95_pct.toFixed(1).replace(".", ",")}%`
                             : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-stone-700">
+                          {row.winkler_80_pp !== null
+                            ? row.winkler_80_pp.toFixed(4).replace(".", ",")
+                            : "—"}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 font-mono text-stone-700"
+                          title={
+                            row.dm_stat_vs_focus !== null
+                              ? `Estatística DM (HLN): ${row.dm_stat_vs_focus.toFixed(3)}`
+                              : undefined
+                          }
+                        >
+                          {row.model_name === "focus_median"
+                            ? "— (ref.)"
+                            : row.dm_pvalue_vs_focus === null
+                              ? "—"
+                              : row.dm_pvalue_vs_focus < 0.01
+                                ? "<0,01"
+                                : row.dm_pvalue_vs_focus.toFixed(3).replace(".", ",")}
                         </td>
                         <td className="py-2.5 pl-3">
                           <span
