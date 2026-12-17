@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,6 +15,7 @@ from hierarchicalforecast.core import HierarchicalReconciliation
 from hierarchicalforecast.methods import BottomUp, MinTrace
 from lightgbm import LGBMRegressor
 from pydantic import BaseModel
+from scipy import stats
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import RidgeCV
 from sklearn.model_selection import KFold, cross_val_predict
@@ -148,6 +150,67 @@ def _focus_baseline_pred(row: dict[str, Any]) -> float:
         if val is not None and not math.isnan(float(val)):
             return float(val)
     return 0.0
+
+
+def compute_winkler_score(
+    y_true: Sequence[float],
+    lower: Sequence[float],
+    upper: Sequence[float],
+    alpha: float,
+) -> float:
+    """Compute mean Winkler interval score (lower is better; penalizes width and misses)."""
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1); got {alpha}.")
+    if not y_true:
+        raise ValueError("Cannot compute Winkler score on an empty sequence.")
+    penalty = 2.0 / alpha
+    scores: list[float] = []
+    for y, lo, hi in zip(y_true, lower, upper, strict=True):
+        width = float(hi) - float(lo)
+        miss = 0.0
+        if float(y) < float(lo):
+            miss = penalty * (float(lo) - float(y))
+        elif float(y) > float(hi):
+            miss = penalty * (float(y) - float(hi))
+        scores.append(width + miss)
+    return float(np.mean(scores))
+
+
+def compute_diebold_mariano(
+    model_errors: Sequence[float],
+    benchmark_errors: Sequence[float],
+    h: int = 1,
+) -> tuple[float | None, float | None]:
+    """Compute two-sided HLN-adjusted Diebold-Mariano statistic and p-value vs. benchmark."""
+    if h < 1:
+        raise ValueError(f"Horizon h must be >= 1; got {h}.")
+    e_m = np.asarray(model_errors, dtype=float)
+    e_b = np.asarray(benchmark_errors, dtype=float)
+    if e_m.shape != e_b.shape:
+        raise ValueError("model_errors and benchmark_errors must have equal length.")
+    n = int(e_m.shape[0])
+    if n < 5:
+        return None, None
+
+    d = (e_m**2) - (e_b**2)
+    d_bar = float(np.mean(d))
+    d_centered = d - d_bar
+    gamma_0 = float(np.dot(d_centered, d_centered) / n)
+    var_sum = gamma_0
+    for k in range(1, min(h, n)):
+        gamma_k = float(np.dot(d_centered[k:], d_centered[:-k]) / n)
+        weight = 1.0 - (k / h)
+        var_sum += 2.0 * weight * gamma_k
+
+    long_run_var = var_sum / n
+    if long_run_var <= 1e-15:
+        return None, None
+
+    dm_raw = d_bar / math.sqrt(long_run_var)
+    hln_factor = math.sqrt(max(1e-9, (n + 1.0 - 2.0 * h + (h * (h - 1.0)) / n) / n))
+    dm_stat = dm_raw * hln_factor
+    p_value = 2.0 * float(stats.t.sf(abs(dm_stat), df=n - 1))
+    return float(dm_stat), float(p_value)
 
 
 def run_nowcast_pipeline(
@@ -383,11 +446,10 @@ def run_nowcast_pipeline(
     metric_rows: list[dict[str, Any]] = []
 
     focus_eval_rows = [r for r in preds_by_model["focus_median"] if r["realized_pct"] is not None]
-    focus_rmse = float(
-        np.sqrt(
-            np.mean([(r["realized_pct"] - r["point_forecast_pct"]) ** 2 for r in focus_eval_rows])
-        )
-    )
+    focus_errs = [
+        float(r["realized_pct"]) - float(r["point_forecast_pct"]) for r in focus_eval_rows
+    ]
+    focus_rmse = float(np.sqrt(np.mean(np.square(focus_errs))))
 
     for model_name in model_names:
         m_rows = preds_by_model[model_name]
@@ -463,8 +525,26 @@ def run_nowcast_pipeline(
             w_95 = float(
                 np.mean([float(iv.upper_95) - float(iv.lower_95) for _, iv in iv_eval])  # type: ignore[arg-type]
             )
+            y_iv = [float(r["realized_pct"]) for r, _ in iv_eval]
+            winkler_80: float | None = compute_winkler_score(
+                y_true=y_iv,
+                lower=[float(iv.lower_80) for _, iv in iv_eval],  # type: ignore[arg-type]
+                upper=[float(iv.upper_80) for _, iv in iv_eval],  # type: ignore[arg-type]
+                alpha=0.20,
+            )
+            winkler_95: float | None = compute_winkler_score(
+                y_true=y_iv,
+                lower=[float(iv.lower_95) for _, iv in iv_eval],  # type: ignore[arg-type]
+                upper=[float(iv.upper_95) for _, iv in iv_eval],  # type: ignore[arg-type]
+                alpha=0.05,
+            )
         else:
-            cov_80, cov_95, w_80, w_95 = None, None, None, None
+            cov_80, cov_95, w_80, w_95, winkler_80, winkler_95 = None, None, None, None, None, None
+
+        if model_name == "focus_median":
+            dm_stat, dm_pval = None, None
+        else:
+            dm_stat, dm_pval = compute_diebold_mariano(errs, focus_errs, h=1)
 
         skill = ((1.0 - rmse / focus_rmse) * 100.0) if focus_rmse > 0.0 else 0.0
         metric_rows.append(
@@ -479,6 +559,10 @@ def run_nowcast_pipeline(
                 "coverage_95_pct": cov_95,
                 "avg_width_80_pp": w_80,
                 "avg_width_95_pp": w_95,
+                "winkler_80_pp": winkler_80,
+                "winkler_95_pp": winkler_95,
+                "dm_stat_vs_focus": dm_stat,
+                "dm_pvalue_vs_focus": dm_pval,
                 "skill_vs_focus_pct": skill,
             }
         )
@@ -498,6 +582,10 @@ def run_nowcast_pipeline(
             "coverage_95_pct": pl.Float64(),
             "avg_width_80_pp": pl.Float64(),
             "avg_width_95_pp": pl.Float64(),
+            "winkler_80_pp": pl.Float64(),
+            "winkler_95_pp": pl.Float64(),
+            "dm_stat_vs_focus": pl.Float64(),
+            "dm_pvalue_vs_focus": pl.Float64(),
             "skill_vs_focus_pct": pl.Float64(),
         },
     ).sort("rmse_pp")
@@ -509,6 +597,7 @@ def run_nowcast_pipeline(
             "mart_nowcast_group_forecasts": groups_df,
             "mart_nowcast_metrics": metrics_df,
         },
+        schema_mode="overwrite",
     )
 
     live_mint = runs_df.filter(

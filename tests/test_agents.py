@@ -465,3 +465,62 @@ def test_generate_llm_draft_prompts_for_citizen_and_technical(monkeypatch: Any) 
     assert "difusão" in captured_prompts[0]
     assert "baixa renda" in captured_prompts[0]
     assert "residual_pp" in captured_prompts[1]
+
+
+def test_fact_checker_downward_idiom_and_unit_disambiguation() -> None:
+    # 1. Goiânia (5208707) edge case: downward idiom "recuo de 0,71%" must match
+    #    top_down_group_monthly_pct (-0.71) instead of gap_12m_pp (+0.6975) or focus (+0.6973)
+    goiania_metrics = {
+        "headline_pct": 0.97,
+        "top_up_group_monthly_pct": 2.38,
+        "top_down_group_monthly_pct": -0.71,
+        "gap_12m_pp": 0.6975,
+        "focus_median_pct": 0.6973,
+        "nowcast_point_pct": 0.7812,
+    }
+    goiania_prose = (
+        "O IPCA subiu 0,97% no mês, puxado pela alta de 2,38%, enquanto Habitação "
+        "aliviou com recuo de 0,71%. A prévia aponta 0,78%."
+    )
+    rep_gyn = verify_bulletin_numbers(
+        summary_md=goiania_prose,
+        cited_metrics=goiania_metrics,
+        required_keys=["headline_pct", "nowcast_point_pct"],
+    )
+    assert rep_gyn.passed is True
+    assert any(
+        a.extracted_value == 0.71 and a.matched_metric_key == "top_down_group_monthly_pct"
+        for a in rep_gyn.audit_entries
+    )
+
+    # 2. Grande Vitória (3201) edge case: "queda de 0,36%" must match -0.36%, not +0.3649 p.p.
+    vitoria_metrics = {
+        "headline_pct": 0.34,
+        "top_up_group_pp": 0.3649,
+        "top_down_group_monthly_pct": -0.36,
+        "nowcast_point_pct": 0.7812,
+    }
+    vitoria_prose = (
+        "A inflação foi de 0,34%, mas Transportes ajudou com queda de 0,36%. "
+        "Para o próximo mês, a projeção é de 0,78%."
+    )
+    rep_vit = verify_bulletin_numbers(
+        summary_md=vitoria_prose,
+        cited_metrics=vitoria_metrics,
+        required_keys=["headline_pct", "nowcast_point_pct"],
+    )
+    assert rep_vit.passed is True
+    assert any(
+        a.extracted_value == 0.36 and a.matched_metric_key == "top_down_group_monthly_pct"
+        for a in rep_vit.audit_entries
+    )
+
+    # 3. Genuine polarity error: downward verb paired with strictly positive metric (+0.97%)
+    bad_prose = "O IPCA caiu 0,97% no mês, com projeção de 0,78%."
+    rep_bad = verify_bulletin_numbers(
+        summary_md=bad_prose,
+        cited_metrics={"headline_pct": 0.97, "nowcast_point_pct": 0.7812},
+        required_keys=["headline_pct", "nowcast_point_pct"],
+    )
+    assert rep_bad.passed is False
+    assert any("polarity mismatch" in err.lower() for err in rep_bad.errors)

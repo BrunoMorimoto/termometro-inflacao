@@ -85,20 +85,31 @@ def _parse_locale_number(raw: str) -> float:
     return float(text)
 
 
-def _extract_metric_mentions(text: str) -> list[tuple[float, str]]:
-    """Extract `(value, preceding_context)` tuples from Markdown prose."""
-    mentions: list[tuple[float, str]] = []
-    for pattern in (_METRIC_SUFFIX_RE, _CURRENCY_RE, _R2_RE):
+def _extract_metric_mentions(
+    text: str,
+) -> list[tuple[float, str, Literal["pct", "pp", "brl", "r2"]]]:
+    """Extract `(value, preceding_context, unit_kind)` tuples from Markdown prose."""
+    mentions: list[tuple[float, str, Literal["pct", "pp", "brl", "r2"]]] = []
+    for pattern, fixed_unit in (
+        (_METRIC_SUFFIX_RE, None),
+        (_CURRENCY_RE, "brl"),
+        (_R2_RE, "r2"),
+    ):
         for match in pattern.finditer(text):
             start = max(0, match.start() - 60)
             prev_ctx = text[start : match.start()]
-            mentions.append((_parse_locale_number(match.group(1)), prev_ctx))
+            unit_kind: Literal["pct", "pp", "brl", "r2"]
+            if fixed_unit is not None:
+                unit_kind = fixed_unit
+            else:
+                unit_kind = "pct" if "%" in match.group(0) else "pp"
+            mentions.append((_parse_locale_number(match.group(1)), prev_ctx, unit_kind))
     return mentions
 
 
 def extract_metric_numbers(text: str) -> list[float]:
     """Extract quantitative metric numbers (%, p.p., R$, R²) from Markdown prose."""
-    return [val for val, _ in _extract_metric_mentions(text)]
+    return [val for val, _, _ in _extract_metric_mentions(text)]
 
 
 def _preferred_keys_from_context(prev_ctx: str) -> set[str]:
@@ -127,12 +138,12 @@ def verify_bulletin_numbers(
     """Verify every quantitative and directional claim in `summary_md` against `cited_metrics`."""
     constants = DEFAULT_ALLOWED_CONSTANTS if allowed_constants is None else allowed_constants
     mentions = _extract_metric_mentions(summary_md)
-    checked = [val for val, _ in mentions]
+    checked = [val for val, _, _ in mentions]
 
     unmatched: list[float] = []
     polarity_errors: list[str] = []
     audit_entries: list[FactCheckAuditEntry] = []
-    for val, prev_ctx in mentions:
+    for val, prev_ctx, unit_kind in mentions:
         if any(abs(val - c) <= 1e-9 for c in constants):
             audit_entries.append(
                 FactCheckAuditEntry(
@@ -146,13 +157,21 @@ def verify_bulletin_numbers(
             continue
 
         preferred_keys = _preferred_keys_from_context(prev_ctx)
+        immediate_ctx = prev_ctx[-42:]
+        inferred_negative = bool(
+            val > 0
+            and not _NEUTRAL_CONTEXT_RE.search(immediate_ctx)
+            and _DOWNWARD_VERBS_RE.search(immediate_ctx)
+        )
+        effective_val = -val if inferred_negative else val
+
         best_key: str | None = None
         best_ref: float | None = None
         best_diff = float("inf")
-        best_rank = (float("inf"), float("inf"), float("inf"))
+        best_rank = (float("inf"), float("inf"), float("inf"), float("inf"))
         for key, ref in cited_metrics.items():
-            same_sign_diff = abs(val - ref)
-            abs_diff = abs(abs(val) - abs(ref))
+            same_sign_diff = abs(effective_val - ref)
+            abs_diff = abs(abs(effective_val) - abs(ref))
             if same_sign_diff <= tolerance:
                 sign_pri = 0.0
                 diff = same_sign_diff
@@ -162,7 +181,13 @@ def verify_bulletin_numbers(
             else:
                 continue
             hint_pri = 0.0 if key in preferred_keys else 1.0
-            rank = (hint_pri, sign_pri, diff)
+            unit_matches = (
+                (unit_kind == "pct" and key.endswith("_pct"))
+                or (unit_kind == "pp" and key.endswith("_pp"))
+                or (unit_kind == "r2" and key == "structural_r2")
+            )
+            unit_pri = 0.0 if unit_matches else 1.0
+            rank = (hint_pri, unit_pri, sign_pri, diff)
             if rank < best_rank:
                 best_rank = rank
                 best_diff = diff
@@ -170,7 +195,6 @@ def verify_bulletin_numbers(
                 best_ref = ref
 
         if best_key is not None and best_ref is not None:
-            immediate_ctx = prev_ctx[-42:]
             semantic_conflict = False
             if abs(best_ref) >= 0.05 and not _NEUTRAL_CONTEXT_RE.search(immediate_ctx):
                 if _DOWNWARD_VERBS_RE.search(immediate_ctx) and best_ref > 0.05:

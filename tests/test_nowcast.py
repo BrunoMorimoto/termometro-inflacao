@@ -20,7 +20,12 @@ from termometro_inflacao.features.nowcast_vintage import (
     next_ref_month,
     shift_ref_month,
 )
-from termometro_inflacao.modeling import compute_conformal_intervals, run_nowcast_pipeline
+from termometro_inflacao.modeling import (
+    compute_conformal_intervals,
+    compute_diebold_mariano,
+    compute_winkler_score,
+    run_nowcast_pipeline,
+)
 from termometro_inflacao.processing import DeltaLakeManager, DuckDBManager
 
 
@@ -184,3 +189,30 @@ def test_run_nowcast_pipeline_and_analytics_end_to_end(tmp_path: Path) -> None:
     assert summary.lower_95_pct is not None and summary.upper_95_pct is not None
     assert summary.lower_95_pct <= summary.lower_80_pct <= summary.point_forecast_pct  # type: ignore[operator]
     assert summary.point_forecast_pct <= summary.upper_80_pct <= summary.upper_95_pct  # type: ignore[operator]
+
+    for row in leaderboard:
+        assert row.winkler_80_pp is not None and row.winkler_80_pp > 0.0
+        assert row.winkler_95_pp is not None and row.winkler_95_pp > 0.0
+        if row.model_name == "focus_median":
+            assert row.dm_stat_vs_focus is None and row.dm_pvalue_vs_focus is None
+        else:
+            assert row.dm_stat_vs_focus is not None and row.dm_pvalue_vs_focus is not None
+
+
+def test_winkler_score_and_diebold_mariano_statistics() -> None:
+    # Covered observation scores width (0.4), out-of-band miss adds 2/0.2 * 0.1 = 1.0 -> 1.4
+    score_cov = compute_winkler_score([0.5], [0.3], [0.7], alpha=0.20)
+    assert math.isclose(score_cov, 0.4, rel_tol=1e-9)
+    score_miss = compute_winkler_score([0.8], [0.3], [0.7], alpha=0.20)
+    assert math.isclose(score_miss, 1.4, rel_tol=1e-9)
+
+    # Identical errors yield (None, None) because differential variance is zero
+    assert compute_diebold_mariano([0.1] * 12, [0.1] * 12, h=1) == (None, None)
+
+    # Consistently lower errors yield negative DM stat and small p-value
+    rng = np.random.default_rng(11)
+    good_errs = rng.normal(0.0, 0.05, size=36)
+    bad_errs = rng.normal(0.0, 0.20, size=36)
+    dm_stat, p_val = compute_diebold_mariano(good_errs, bad_errs, h=1)
+    assert dm_stat is not None and dm_stat < -2.0
+    assert p_val is not None and p_val < 0.05

@@ -20,6 +20,10 @@ class ModelMetricRow(BaseModel):
     coverage_95_pct: float | None = None
     avg_width_80_pp: float | None = None
     avg_width_95_pp: float | None = None
+    winkler_80_pp: float | None = None
+    winkler_95_pp: float | None = None
+    dm_stat_vs_focus: float | None = None
+    dm_pvalue_vs_focus: float | None = None
     skill_vs_focus_pct: float
 
 
@@ -80,8 +84,13 @@ def _opt_round(val: object, digits: int = 4) -> float | None:
 
 def get_nowcast_leaderboard(db: DuckDBManager) -> list[ModelMetricRow]:
     """Return out-of-time model evaluation metrics ordered by lowest RMSE."""
+    existing_cols = {str(r[1]) for r in db.fetch_all("PRAGMA table_info('mart_nowcast_metrics')")}
+    opt_cols = [
+        col if col in existing_cols else f"NULL AS {col}"
+        for col in ("winkler_80_pp", "winkler_95_pp", "dm_stat_vs_focus", "dm_pvalue_vs_focus")
+    ]
     rows = db.fetch_all(
-        """
+        f"""
         SELECT
             run_id,
             model_name,
@@ -93,7 +102,8 @@ def get_nowcast_leaderboard(db: DuckDBManager) -> list[ModelMetricRow]:
             coverage_95_pct,
             avg_width_80_pp,
             avg_width_95_pp,
-            skill_vs_focus_pct
+            skill_vs_focus_pct,
+            {", ".join(opt_cols)}
         FROM mart_nowcast_metrics
         ORDER BY rmse_pp ASC, mae_pp ASC
         """
@@ -114,6 +124,10 @@ def get_nowcast_leaderboard(db: DuckDBManager) -> list[ModelMetricRow]:
             avg_width_80_pp=_opt_round(r[8], 4),
             avg_width_95_pp=_opt_round(r[9], 4),
             skill_vs_focus_pct=round(float(r[10]), 2),
+            winkler_80_pp=_opt_round(r[11], 4),
+            winkler_95_pp=_opt_round(r[12], 4),
+            dm_stat_vs_focus=_opt_round(r[13], 3),
+            dm_pvalue_vs_focus=_opt_round(r[14], 4),
         )
         for r in rows
     ]
