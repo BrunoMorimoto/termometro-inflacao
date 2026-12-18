@@ -80,6 +80,30 @@ interface LiveNowcastHeader extends Record<string, unknown> {
   focus_median_pct: number | null;
 }
 
+interface RegionalLiveNowcastRow extends Record<string, unknown> {
+  target_ref_month: string;
+  region_code: string;
+  region_name: string;
+  uf_code: string;
+  has_ipca15: boolean;
+  methodology_tier: string;
+  national_anchor_pct: number;
+  predicted_spread_pp: number;
+  point_forecast_pct: number;
+  lower_80_pct: number | null;
+  upper_80_pct: number | null;
+}
+
+interface StratumWeightRow extends Record<string, unknown> {
+  ref_month: string;
+  region_code: string;
+  item_code: string;
+  inpc_low_weight_pct: number;
+  ipca_official_weight_pct: number;
+  high_income_weight_pct: number;
+  weight_source: string;
+}
+
 export interface CitizenComputedState {
   profileLabel: string;
   activeWeights: Record<string, number>;
@@ -173,6 +197,8 @@ export function CitizenLayer({
   const [incomeGapRows, setIncomeGapRows] = useState<IncomeGapRow[]>([]);
   const [latestDiffusion, setLatestDiffusion] = useState<DiffusionLatestRow | null>(null);
   const [liveNowcast, setLiveNowcast] = useState<LiveNowcastHeader | null>(null);
+  const [regionalLiveNowcast, setRegionalLiveNowcast] = useState<RegionalLiveNowcastRow | null>(null);
+  const [stratumWeightRows, setStratumWeightRows] = useState<StratumWeightRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [showCustomSliders, setShowCustomSliders] = useState<boolean>(Boolean(customWeights));
@@ -250,14 +276,33 @@ export function CitizenLayer({
          ORDER BY target_ref_month DESC
          LIMIT 1`
       ),
+      queryRows<RegionalLiveNowcastRow>(
+        `SELECT target_ref_month, region_code, region_name, uf_code, has_ipca15,
+                methodology_tier, national_anchor_pct, predicted_spread_pp,
+                point_forecast_pct, lower_80_pct, upper_80_pct
+         FROM mart_nowcast_regional
+         WHERE region_code = ? AND is_live = true
+         ORDER BY target_ref_month DESC
+         LIMIT 1`,
+        [region.region_code]
+      ),
+      queryRows<StratumWeightRow>(
+        `SELECT ref_month, region_code, item_code, inpc_low_weight_pct,
+                ipca_official_weight_pct, high_income_weight_pct, weight_source
+         FROM dim_regional_stratum_weights
+         WHERE region_code = ?`,
+        [region.region_code]
+      ),
     ])
-      .then(([regRows, brRows, gapRows, diffRows, ncRows]) => {
+      .then(([regRows, brRows, gapRows, diffRows, ncRows, regNcRows, wRows]) => {
         if (!active) return;
         setFactRows(regRows);
         setBrazilHeadlineRows(brRows);
         setIncomeGapRows(gapRows);
         setLatestDiffusion(diffRows[0] ?? null);
         setLiveNowcast(ncRows[0] ?? null);
+        setRegionalLiveNowcast(regNcRows[0] ?? null);
+        setStratumWeightRows(wRows);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -297,12 +342,43 @@ export function CitizenLayer({
     };
   }, [factRows, activeGroups]);
 
+  const cityStratumWeights = useMemo(() => {
+    if (stratumWeightRows.length < 9) return null;
+    const low: Record<string, number> = {};
+    const high: Record<string, number> = {};
+    const official: Record<string, number> = {};
+    for (const row of stratumWeightRows) {
+      low[row.item_code] = row.inpc_low_weight_pct;
+      high[row.item_code] = row.high_income_weight_pct;
+      official[row.item_code] = row.ipca_official_weight_pct;
+    }
+    return {
+      low,
+      high,
+      official,
+      source: stratumWeightRows[0]?.weight_source ?? "ibge_inpc_ipca_official",
+      refMonth: stratumWeightRows[0]?.ref_month ?? "",
+    };
+  }, [stratumWeightRows]);
+
   const activeWeights: Record<string, number> = useMemo(() => {
     if (customWeights) return customWeights;
+    if (cityStratumWeights && cityStratumWeights.source === "ibge_inpc_ipca_official") {
+      if (profileId === "low_income_pof") return cityStratumWeights.low;
+      if (profileId === "high_income_pof") return cityStratumWeights.high;
+      if (profileId === "official_ipca") return cityStratumWeights.official;
+    }
     if (preset.weights) return preset.weights;
     if (Object.keys(latestOfficialWeights).length === 9) return latestOfficialWeights;
     return activeProfiles[0].weights!;
-  }, [customWeights, preset, latestOfficialWeights, activeProfiles]);
+  }, [customWeights, cityStratumWeights, profileId, preset, latestOfficialWeights, activeProfiles]);
+
+  const usingOfficialCityStratum =
+    !customWeights &&
+    cityStratumWeights?.source === "ibge_inpc_ipca_official" &&
+    (profileId === "low_income_pof" ||
+      profileId === "high_income_pof" ||
+      profileId === "official_ipca");
 
   const isOfficialDynamic = !customWeights && preset.weights === null;
   const activeProfileLabel = customWeights ? "Cesta Personalizada" : preset.label;
@@ -1132,8 +1208,20 @@ export function CitizenLayer({
               )}
             </div>
             <p className="mt-2 text-[11px] text-stone-500">
-              Nota: perfis prontos utilizam pesos estilizados inspirados nos estratos da POF/IBGE
-              (2017–2018), ajustáveis nos controles acima.
+              {usingOfficialCityStratum ? (
+                <>
+                  <strong>Pesos oficiais IBGE/POF de {region.region_name}</strong> (ref.{" "}
+                  {formatMonthMedium(cityStratumWeights?.refMonth)}): Baixa Renda usa{" "}
+                  <strong>INPC (1–5 SM)</strong>, Média Oficial usa <strong>IPCA (1–40 SM)</strong>{" "}
+                  e Alta Renda usa o estrato <strong>&gt;5 SM derivado</strong> (ajustáveis acima).
+                </>
+              ) : (
+                <>
+                  Perfis <em>Baixa Renda</em>, <em>Alta Renda</em> e <em>Média Oficial</em> usam
+                  pesos oficiais IBGE (INPC/IPCA) de {region.region_name}; demais perfis de estilo
+                  de vida são estilizados e ajustáveis nos controles acima.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -1486,37 +1574,81 @@ export function CitizenLayer({
 
           {/* Next Month Live Nowcast Plain-Portuguese Preview */}
           <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-5 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-amber-800" />
                 <h3 className="font-editorial text-base font-semibold text-amber-950">
-                  Prévia do Próximo Mês ({formatMonthMedium(liveNowcast?.target_ref_month)})
+                  Prévia de {region.region_name} (
+                  {formatMonthMedium(
+                    regionalLiveNowcast?.target_ref_month ?? liveNowcast?.target_ref_month
+                  )}
+                  )
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={onNavigateTechnical}
-                className="text-xs font-semibold text-amber-900 hover:underline"
-              >
-                Ver modelo completo →
-              </button>
+              <div className="flex items-center gap-2">
+                {regionalLiveNowcast && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-200">
+                    {regionalLiveNowcast.methodology_tier === "national_mintrace"
+                      ? "U-MIDAS + MinTrace BR"
+                      : regionalLiveNowcast.has_ipca15
+                        ? `IPCA-15 local + ANP ${regionalLiveNowcast.uf_code}`
+                        : `Brasil MinTrace + ANP ${regionalLiveNowcast.uf_code}`}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={onNavigateTechnical}
+                  className="text-xs font-semibold text-amber-900 hover:underline"
+                >
+                  Ver modelo →
+                </button>
+              </div>
             </div>
 
-            {liveNowcast ? (
-              <p className="mt-2.5 text-sm leading-relaxed text-amber-950/90">
-                Para o IPCA nacional, nossa prévia estatística aponta alta de{" "}
-                <strong className="tabular-nums">{fmtPct(liveNowcast.point_forecast_pct)}</strong>{" "}
-                (faixa provável de 80% entre{" "}
-                <strong className="tabular-nums">{fmtPct(liveNowcast.lower_80_pct)}</strong> e{" "}
-                <strong className="tabular-nums">{fmtPct(liveNowcast.upper_80_pct)}</strong>). No seu
-                orçamento de {fmtBrl(budgetBrl, 0)}, isso representa pressão estimada de{" "}
-                <strong>
-                  {fmtBrl((budgetBrl * (liveNowcast.lower_80_pct ?? liveNowcast.point_forecast_pct)) / 100, 0)}{" "}
-                  a{" "}
-                  {fmtBrl((budgetBrl * (liveNowcast.upper_80_pct ?? liveNowcast.point_forecast_pct)) / 100, 0)}
-                </strong>{" "}
-                no mês{liveNowcast.focus_median_pct !== null ? ` (Focus: ${fmtPct(liveNowcast.focus_median_pct)})` : ""}.
-              </p>
+            {regionalLiveNowcast || liveNowcast ? (
+              (() => {
+                const targetForecast = regionalLiveNowcast ?? liveNowcast!;
+                return (
+                  <p className="mt-2.5 text-sm leading-relaxed text-amber-950/90">
+                    Para <strong>{region.region_name}</strong>, nossa prévia estatística aponta
+                    alta de{" "}
+                    <strong className="tabular-nums">
+                      {fmtPct(targetForecast.point_forecast_pct)}
+                    </strong>{" "}
+                    (faixa provável de 80% entre{" "}
+                    <strong className="tabular-nums">
+                      {fmtPct(targetForecast.lower_80_pct)}
+                    </strong>{" "}
+                    e{" "}
+                    <strong className="tabular-nums">
+                      {fmtPct(targetForecast.upper_80_pct)}
+                    </strong>
+                    ). No seu orçamento de {fmtBrl(budgetBrl, 0)}, isso representa pressão estimada
+                    de{" "}
+                    <strong>
+                      {fmtBrl(
+                        (budgetBrl *
+                          (targetForecast.lower_80_pct ?? targetForecast.point_forecast_pct)) /
+                          100,
+                        0
+                      )}{" "}
+                      a{" "}
+                      {fmtBrl(
+                        (budgetBrl *
+                          (targetForecast.upper_80_pct ?? targetForecast.point_forecast_pct)) /
+                          100,
+                        0
+                      )}
+                    </strong>{" "}
+                    no mês
+                    {liveNowcast?.focus_median_pct !== null &&
+                    liveNowcast?.focus_median_pct !== undefined
+                      ? ` (Focus Brasil: ${fmtPct(liveNowcast.focus_median_pct)})`
+                      : ""}
+                    .
+                  </p>
+                );
+              })()
             ) : (
               <p className="mt-2 text-xs text-amber-900">Prévia não disponível.</p>
             )}

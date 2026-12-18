@@ -66,6 +66,7 @@ export interface RegionRow {
 
 const PARQUET_TABLES = [
   "dim_region",
+  "dim_regional_stratum_weights",
   "fact_ipca_groups",
   "mart_shock_decomposition",
   "mart_diffusion_index",
@@ -74,6 +75,8 @@ const PARQUET_TABLES = [
   "mart_nowcast_runs",
   "mart_nowcast_group_forecasts",
   "mart_nowcast_metrics",
+  "mart_nowcast_regional",
+  "mart_nowcast_regional_metrics",
 ] as const;
 
 let dbPromise: Promise<{ db: duckdb.AsyncDuckDB; conn: duckdb.AsyncDuckDBConnection }> | null =

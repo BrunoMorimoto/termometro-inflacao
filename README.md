@@ -41,6 +41,13 @@ Avaliação estritamente expansiva fora da amostra (`2022-02` a `2026-11`) com h
 
 > **Leitura estatística:** Em 58 meses *out-of-time*, `U-MIDAS Ridge` e `U-MIDAS + MinTrace` atingem RMSE pontual menor que a mediana Focus (`+6,37%` e `+3,94%` de skill), com teste de **Diebold-Mariano ajustado por Harvey-Leybourne-Newbold** (`DM p > 0,70`) mostrando paridade estatística com o consenso de mercado, enquanto o **Winkler Score 80% (`0,3899` vs. `0,4342`)** e **95% (`0,5115` vs. `0,8391`)** evidenciam bandas conformes substancialmente mais eficientes e calibradas.
 
+### Nowcasting Regional (16 Áreas IBGE · v2.0)
+
+Usando modelo de *spread* sobre a âncora `MinTrace Brasil` com condicionamento *ragged-edge* de **IPCA-15 local (`7062`)** e preços semanais **ANP por UF**:
+
+- **11 áreas com IPCA-15 local:** **`+17,41%` de skill médio** vs. usar apenas a âncora Brasil (11/11 superaram o benchmark nacional; destaques: **Salvador `+27,9%`**, **Fortaleza `+26,0%`**, **Brasília `+22,2%`**, **Porto Alegre `+20,5%`** e **Belo Horizonte `+19,4%`**).
+- **5 áreas sem IPCA-15 (âncora Brasil + ANP UF):** **`-1,54%` de skill médio** (`Aracaju +7,4%`; demais próximas da âncora nacional, reportadas explicitamente na UI com badge metodológico).
+
 ## Fontes Oficiais Abertas
 
 - **IBGE / SIDRA**: IPCA (tabela `7060`, todos os 457 itens e 17 áreas), **IPCA-15** (`7062`, prévia intra-mês para os 9 grupos e índice geral) e **INPC** (`7063`).
@@ -58,7 +65,7 @@ Avaliação estritamente expansiva fora da amostra (`2022-02` a `2026-11`) com h
 
 ## Premissas e Limitações Metodológicas
 
-- **Perfis POF estilizados:** Os perfis prontos (Baixa, Média e Alta Renda) utilizam ponderações estilizadas inspiradas na POF 2017–2018 uniformes entre regiões (não microdados POF por UF).
+- **Estratos regionais oficiais INPC/IPCA:** *Baixa Renda* (1–5 SM) e *Média Oficial* (1–40 SM) utilizam os pesos mensais reais publicados pelo IBGE para cada uma das 16 áreas + Brasil (`dim_regional_stratum_weights`); o estrato *Alta Renda* (`>5 SM`) é derivado algebricamente via participação `θ = 0,42` da POF 2017–2018, enquanto os 3 perfis de estilo de vida (*Renda Média*, *Aluguel + Carro/Bus*, *Família + Escola*) permanecem estilizados.
 - **Choques contrafactuais de 1ª ordem:** O simulador mede o impacto contábil direto dos pesos, sem modelar repasses indiretos em frete ou cadeia produtiva.
 - **Forma reduzida vs. causalidade estrutural:** A regressão `OLS + HAC` reflete associações empíricas em forma reduzida, não identificação estrutural SVAR.
 - **Séries revisáveis:** O histórico do `IBC-Br` retornado pela API do SGS já contém revisões retroativas do BCB; todas as demais datas de corte respeitam estritamente `max_source_date_used <= as_of_date`.

@@ -57,6 +57,30 @@ interface NowcastMetricRow extends Record<string, unknown> {
   skill_vs_focus_pct: number;
 }
 
+interface RegionalNowcastLiveRow extends Record<string, unknown> {
+  region_code: string;
+  region_name: string;
+  uf_code: string;
+  target_ref_month: string;
+  has_ipca15: boolean;
+  methodology_tier: string;
+  point_forecast_pct: number;
+  lower_80_pct: number | null;
+  upper_80_pct: number | null;
+}
+
+interface RegionalNowcastMetricRow extends Record<string, unknown> {
+  region_code: string;
+  region_name: string;
+  uf_code: string;
+  has_ipca15: boolean;
+  methodology_tier: string;
+  n_eval_months: number;
+  rmse_pp: number;
+  winkler_80_pp: number | null;
+  skill_vs_national_pct: number;
+}
+
 interface DecompRow extends Record<string, unknown> {
   ref_month: string;
   item_code: string;
@@ -143,6 +167,8 @@ export function TechnicalLayer({
   const [nowcastRuns, setNowcastRuns] = useState<NowcastRunRow[]>([]);
   const [nowcastGroups, setNowcastGroups] = useState<NowcastGroupRow[]>([]);
   const [leaderboard, setLeaderboard] = useState<NowcastMetricRow[]>([]);
+  const [regionalLiveRows, setRegionalLiveRows] = useState<RegionalNowcastLiveRow[]>([]);
+  const [regionalMetrics, setRegionalMetrics] = useState<RegionalNowcastMetricRow[]>([]);
 
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [decompRows, setDecompRows] = useState<DecompRow[]>([]);
@@ -174,11 +200,26 @@ export function TechnicalLayer({
          ORDER BY ref_month DESC
          LIMIT 24`
       ),
-    ]).then(([metrics, groups, struct]) => {
+      queryRows<RegionalNowcastLiveRow>(
+        `SELECT region_code, region_name, uf_code, target_ref_month, has_ipca15,
+                methodology_tier, point_forecast_pct, lower_80_pct, upper_80_pct
+         FROM mart_nowcast_regional
+         WHERE is_live = true
+         ORDER BY point_forecast_pct DESC`
+      ),
+      queryRows<RegionalNowcastMetricRow>(
+        `SELECT region_code, region_name, uf_code, has_ipca15, methodology_tier,
+                n_eval_months, rmse_pp, winkler_80_pp, skill_vs_national_pct
+         FROM mart_nowcast_regional_metrics
+         ORDER BY has_ipca15 DESC, rmse_pp ASC`
+      ),
+    ]).then(([metrics, groups, struct, regLive, regMet]) => {
       if (!active) return;
       setLeaderboard(metrics);
       setNowcastGroups(groups);
       setStructuralRows([...struct].reverse());
+      setRegionalLiveRows(regLive);
+      setRegionalMetrics(regMet);
     });
     return () => {
       active = false;
@@ -692,6 +733,80 @@ export function TechnicalLayer({
   const latestStruct = structuralRows[structuralRows.length - 1];
   const bestModelName = leaderboard[0]?.model_name ?? "";
 
+  const regionalBarOption: EditorialChartOption = useMemo(() => {
+    const ordered = [...regionalLiveRows].sort(
+      (a, b) => a.point_forecast_pct - b.point_forecast_pct
+    );
+    return {
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: "#1c1917",
+        borderWidth: 0,
+        textStyle: { color: "#fafaf9", fontSize: 12 },
+        formatter: (params: unknown) => {
+          const item = Array.isArray(params) ? (params[0] as { dataIndex: number }) : null;
+          const row = item ? ordered[item.dataIndex] : undefined;
+          if (!row) return "";
+          const tierLabel =
+            row.methodology_tier === "national_mintrace"
+              ? "MinTrace Brasil"
+              : row.has_ipca15
+                ? `IPCA-15 local + ANP ${row.uf_code}`
+                : `Âncora Brasil + ANP ${row.uf_code}`;
+          return `<div style="font-weight:700;margin-bottom:3px">${row.region_name}</div>
+            <div>Prévia: <strong>${fmtPct(row.point_forecast_pct)}</strong></div>
+            <div>IC 80%: [${fmtPct(row.lower_80_pct)} ; ${fmtPct(row.upper_80_pct)}]</div>
+            <div style="color:#d6d3d1;font-size:11px;margin-top:2px">${tierLabel}</div>`;
+        },
+      },
+      grid: { top: 10, left: 135, right: 24, bottom: 26 },
+      xAxis: {
+        type: "value",
+        axisLabel: {
+          color: "#78716c",
+          fontSize: 11,
+          formatter: (val: number) => `${val.toFixed(1).replace(".", ",")}%`,
+        },
+        splitLine: { lineStyle: { color: "#f5f5f4" } },
+      },
+      yAxis: {
+        type: "category",
+        data: ordered.map((r) => r.region_name),
+        axisLabel: { color: "#44403c", fontSize: 11 },
+      },
+      series: [
+        {
+          type: "bar",
+          barMaxWidth: 16,
+          data: ordered.map((r) => ({
+            value: Number(r.point_forecast_pct.toFixed(3)),
+            itemStyle: {
+              color:
+                r.methodology_tier === "national_mintrace"
+                  ? "#C84B31"
+                  : r.has_ipca15
+                    ? "#0F5C58"
+                    : "#94A3B8",
+              borderRadius: [0, 4, 4, 0],
+            },
+          })),
+        },
+      ],
+    };
+  }, [regionalLiveRows]);
+
+  const regionalCombinedRows = useMemo(() => {
+    const liveMap = new Map(regionalLiveRows.map((r) => [r.region_code, r]));
+    return regionalMetrics
+      .filter((m) => m.region_code !== "1")
+      .map((m) => ({
+        ...m,
+        live: liveMap.get(m.region_code) ?? null,
+      }))
+      .sort((a, b) => (b.live?.point_forecast_pct ?? 0) - (a.live?.point_forecast_pct ?? 0));
+  }, [regionalMetrics, regionalLiveRows]);
+
   return (
     <div className="space-y-6">
       {/* Technical Header + Sub-tabs */}
@@ -978,6 +1093,112 @@ export function TechnicalLayer({
               </table>
             </div>
           </section>
+
+          {/* Regional Nowcasting Section (16 IBGE areas) */}
+          {regionalCombinedRows.length > 0 && (
+            <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-editorial text-lg font-semibold text-stone-900">
+                    Nowcasting Regional (16 Áreas IBGE)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-stone-500">
+                    Modelo de spread sobre a âncora MinTrace Brasil combinando IPCA-15 local (11
+                    áreas, ragged-edge) e combustíveis ANP por UF, com bandas conformes por cidade.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-stone-600">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-[#0F5C58]" /> IPCA-15 local (11)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-stone-600">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-[#94A3B8]" /> Âncora BR + ANP UF (5)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-stone-600">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-[#C84B31]" /> Brasil (MinTrace)
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <EChartBox option={regionalBarOption} height={410} />
+                </div>
+                <div className="overflow-x-auto lg:col-span-7">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-stone-200 text-[11px] text-stone-500 uppercase">
+                        <th className="py-2 pr-3 font-semibold">Área IBGE</th>
+                        <th className="py-2 px-2 font-semibold">Fontes</th>
+                        <th className="py-2 px-2 font-semibold">Prévia</th>
+                        <th className="py-2 px-2 font-semibold">IC 80%</th>
+                        <th className="py-2 px-2 font-semibold">RMSE</th>
+                        <th className="py-2 px-2 font-semibold">Winkler 80%</th>
+                        <th className="py-2 pl-2 font-semibold">Skill vs. BR</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100 tabular-nums">
+                      {regionalCombinedRows.map((row) => {
+                        const isActiveReg = row.region_code === region.region_code;
+                        return (
+                          <tr
+                            key={row.region_code}
+                            onClick={() => onSelectRegion(row.region_code)}
+                            className={`cursor-pointer transition ${
+                              isActiveReg ? "bg-teal-50/70 font-medium" : "hover:bg-stone-50"
+                            }`}
+                          >
+                            <td className="py-2 pr-3 font-semibold text-stone-900">
+                              {row.region_name}{" "}
+                              <span className="font-normal text-stone-400">({row.uf_code})</span>
+                            </td>
+                            <td className="py-2 px-2">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  row.has_ipca15
+                                    ? "bg-teal-50 text-[#0F5C58]"
+                                    : "bg-stone-100 text-stone-600"
+                                }`}
+                              >
+                                {row.has_ipca15 ? "IPCA-15 + ANP" : "BR + ANP UF"}
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 font-mono font-bold text-stone-900">
+                              {fmtPct(row.live?.point_forecast_pct)}
+                            </td>
+                            <td className="py-2 px-2 font-mono text-[11px] text-stone-600">
+                              {row.live
+                                ? `[${fmtPct(row.live.lower_80_pct, 2)} ; ${fmtPct(row.live.upper_80_pct, 2)}]`
+                                : "—"}
+                            </td>
+                            <td className="py-2 px-2 font-mono text-stone-700">
+                              {row.rmse_pp.toFixed(3).replace(".", ",")}
+                            </td>
+                            <td className="py-2 px-2 font-mono text-stone-700">
+                              {row.winkler_80_pp !== null
+                                ? row.winkler_80_pp.toFixed(3).replace(".", ",")
+                                : "—"}
+                            </td>
+                            <td className="py-2 pl-2">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  row.skill_vs_national_pct > 0
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-rose-50 text-[#C84B31]"
+                                }`}
+                              >
+                                {fmtPct(row.skill_vs_national_pct, 1, true)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          )}
 
           <MultiAgentBulletin
             bulletin={bulletin}

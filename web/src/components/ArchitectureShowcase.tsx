@@ -340,9 +340,10 @@ export function ArchitectureShowcase({
         </h3>
         <div className="mt-3 grid grid-cols-1 gap-3 text-xs leading-relaxed text-stone-600 md:grid-cols-2">
           <div className="rounded-xl bg-[#FAF8F5] p-3.5 ring-1 ring-stone-200/80">
-            <strong className="text-stone-900">1. Perfis POF estilizados:</strong> os perfis
-            prontos (Baixa, Média e Alta Renda) usam ponderações inspiradas na POF 2017–2018 e
-            uniformes entre regiões, não microdados regionais individualizados da POF.
+            <strong className="text-stone-900">1. Estratos regionais INPC/IPCA:</strong> Baixa
+            Renda (1–5 SM) e Média Oficial (1–40 SM) usam pesos reais mensais do IBGE por área; o
+            estrato Alta Renda (&gt;5 SM) é derivado algebricamente via participação θ = 0,42 na
+            POF, e os perfis de estilo de vida permanecem estilizados.
           </div>
           <div className="rounded-xl bg-[#FAF8F5] p-3.5 ring-1 ring-stone-200/80">
             <strong className="text-stone-900">2. Choques diretos de 1ª ordem:</strong> o simulador
