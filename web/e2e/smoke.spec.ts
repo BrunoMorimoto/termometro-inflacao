@@ -41,9 +41,13 @@ test("smoke: DuckDB-WASM boots Citizen (dynamic weights, comparator, regional no
   // 2. Lazy-load Technical Layer, inspect national DM/Winkler + 16-area Regional Nowcast table
   await page.getByRole("tab", { name: /Técnico · Portfólio/i }).click();
   await expect(page.getByText(/Leaderboard Out-of-Time \(Expansivo\)/i)).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: /Winkler 80%/i })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: /DM p-valor/i })).toBeVisible();
+  const leaderboardTable = page.getByRole("table").first();
+  await expect(leaderboardTable.getByRole("columnheader", { name: /Winkler 80%/i })).toBeVisible();
+  await expect(leaderboardTable.getByRole("columnheader", { name: /DM p-valor/i })).toBeVisible();
   await expect(page.getByText(/Nowcasting Regional \(16 Áreas IBGE\)/i)).toBeVisible();
+  const regionalTable = page.getByRole("table").nth(1);
+  await expect(regionalTable.getByRole("columnheader", { name: /Winkler 80%/i })).toBeVisible();
+  await expect(regionalTable.getByRole("columnheader", { name: /Skill vs\. BR/i })).toBeVisible();
 
   await page.getByRole("button", { name: /Entender métricas/i }).click();
   await expect(page.getByText(/Winkler Score \(80%\)/i)).toBeVisible();
