@@ -760,7 +760,7 @@ export function TechnicalLayer({
             <div style="color:#d6d3d1;font-size:11px;margin-top:2px">${tierLabel}</div>`;
         },
       },
-      grid: { top: 10, left: 135, right: 24, bottom: 26 },
+      grid: { top: 10, left: 112, right: 20, bottom: 26 },
       xAxis: {
         type: "value",
         axisLabel: {
@@ -772,7 +772,7 @@ export function TechnicalLayer({
       },
       yAxis: {
         type: "category",
-        data: ordered.map((r) => r.region_name),
+        data: ordered.map((r) => r.region_name.split(" - ")[0]),
         axisLabel: { color: "#44403c", fontSize: 11 },
       },
       series: [
@@ -986,10 +986,82 @@ export function TechnicalLayer({
                   </div>
                 </div>
               )}
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-stone-200 text-[11px] text-stone-500 uppercase">
-                    <th className="py-2 pr-4 font-semibold">Modelo</th>
+              {/* Mobile cards for Leaderboard */}
+              <div className="space-y-2.5 md:hidden">
+                {leaderboard.map((row) => {
+                  const isBest = row.model_name === bestModelName;
+                  const isSelected = row.model_name === selectedModel;
+                  return (
+                    <button
+                      key={row.model_name}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedModel(row.model_name)}
+                      className={`w-full rounded-xl border p-3.5 text-left transition ${
+                        isSelected
+                          ? "border-[#0F5C58] bg-teal-50/70 ring-1 ring-[#0F5C58]"
+                          : "border-stone-200 bg-[#FAF8F5]/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-900">
+                          {MODEL_LABEL_MAP[row.model_name] ?? row.model_name}
+                        </span>
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                            row.skill_vs_focus_pct > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : row.skill_vs_focus_pct < 0
+                                ? "bg-rose-50 text-[#C84B31]"
+                                : "bg-stone-100 text-stone-600"
+                          }`}
+                        >
+                          {fmtPct(row.skill_vs_focus_pct, 2, true)}
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] tabular-nums">
+                        <div>
+                          <div className="text-stone-400">RMSE</div>
+                          <div className="font-mono font-semibold text-stone-900">
+                            {row.rmse_pp.toFixed(4).replace(".", ",")}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-stone-400">Winkler 80%</div>
+                          <div className="font-mono text-stone-700">
+                            {row.winkler_80_pp !== null
+                              ? row.winkler_80_pp.toFixed(4).replace(".", ",")
+                              : "—"}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-stone-400">DM p-valor</div>
+                          <div className="font-mono text-stone-700">
+                            {row.model_name === "focus_median"
+                              ? "ref."
+                              : row.dm_pvalue_vs_focus === null
+                                ? "—"
+                                : row.dm_pvalue_vs_focus < 0.01
+                                  ? "<0,01"
+                                  : row.dm_pvalue_vs_focus.toFixed(3).replace(".", ",")}
+                          </div>
+                        </div>
+                      </div>
+                      {isBest && (
+                        <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          <Award className="h-3 w-3" /> Menor RMSE
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-stone-200 text-[11px] text-stone-500 uppercase">
+                      <th className="py-2 pr-4 font-semibold">Modelo</th>
                     <th className="py-2 px-3 font-semibold">Meses</th>
                     <th className="py-2 px-3 font-semibold">RMSE (p.p.)</th>
                     <th className="py-2 px-3 font-semibold">MAE (p.p.)</th>
@@ -1091,6 +1163,7 @@ export function TechnicalLayer({
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           </section>
 
@@ -1124,8 +1197,52 @@ export function TechnicalLayer({
                 <div className="lg:col-span-5">
                   <EChartBox option={regionalBarOption} height={410} />
                 </div>
-                <div className="overflow-x-auto lg:col-span-7">
-                  <table className="w-full border-collapse text-left text-xs">
+                <div className="lg:col-span-7">
+                  {/* Mobile cards for Regional Nowcast */}
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:hidden">
+                    {regionalCombinedRows.map((row) => {
+                      const isActiveReg = row.region_code === region.region_code;
+                      return (
+                        <button
+                          key={row.region_code}
+                          type="button"
+                          onClick={() => onSelectRegion(row.region_code)}
+                          className={`rounded-xl border p-3 text-left transition ${
+                            isActiveReg
+                              ? "border-[#0F5C58] bg-teal-50/70 ring-1 ring-[#0F5C58]"
+                              : "border-stone-200 bg-[#FAF8F5]/70"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-stone-900">
+                              {row.region_name}
+                            </span>
+                            <span className="font-mono text-sm font-bold text-[#0F5C58] tabular-nums">
+                              {fmtPct(row.live?.point_forecast_pct)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] tabular-nums">
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-semibold ${
+                                row.has_ipca15
+                                  ? "bg-teal-50 text-[#0F5C58]"
+                                  : "bg-stone-100 text-stone-600"
+                              }`}
+                            >
+                              {row.has_ipca15 ? "IPCA-15 + ANP" : "BR + ANP UF"}
+                            </span>
+                            <span className="font-mono text-stone-600">
+                              RMSE {row.rmse_pp.toFixed(3).replace(".", ",")} · Skill{" "}
+                              {fmtPct(row.skill_vs_national_pct, 1, true)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-stone-200 text-[11px] text-stone-500 uppercase">
                         <th className="py-2 pr-3 font-semibold">Área IBGE</th>
@@ -1195,6 +1312,7 @@ export function TechnicalLayer({
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             </section>

@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  Flame,
   ImageDown,
   Link2,
   Lock,
@@ -46,8 +45,10 @@ import {
   type HouseholdProfilePreset,
   type ProfileIconKey,
 } from "../lib/profiles";
+import { CityComparatorCard } from "./CityComparatorCard";
 import { EChartBox, type EditorialChartOption } from "./EChartBox";
 import { MultiAgentBulletin } from "./MultiAgentBulletin";
+import { PocketShockSimulator } from "./PocketShockSimulator";
 
 interface FactRow extends Record<string, unknown> {
   ref_month: string;
@@ -162,13 +163,6 @@ function profileIcon(key: ProfileIconKey) {
 }
 
 const BUDGET_PRESETS = [2500, 4500, 8000, 15000] as const;
-
-const SHOCK_PRESETS = [
-  { id: "gas", label: "Gasolina +15%", fuel: 15, energy: 0, food: 0, rent: 0 },
-  { id: "luz", label: "Bandeira Vermelha +12%", fuel: 0, energy: 12, food: 0, rent: 0 },
-  { id: "mercado", label: "Supermercado +10%", fuel: 0, energy: 0, food: 10, rent: 0 },
-  { id: "aluguel", label: "Reajuste Aluguel +8%", fuel: 0, energy: 0, food: 0, rent: 8 },
-] as const;
 
 export function CitizenLayer({
   regions,
@@ -1096,14 +1090,36 @@ export function CitizenLayer({
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap gap-1">
-                      {p.topCategories.map((cat) => (
-                        <span
-                          key={cat}
-                          className="rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 ring-1 ring-stone-200/80"
-                        >
-                          {cat}
-                        </span>
-                      ))}
+                      {(() => {
+                        const officialWeightsForCard =
+                          cityStratumWeights?.source === "ibge_inpc_ipca_official"
+                            ? p.id === "low_income_pof"
+                              ? cityStratumWeights.low
+                              : p.id === "high_income_pof"
+                                ? cityStratumWeights.high
+                                : p.id === "official_ipca"
+                                  ? cityStratumWeights.official
+                                  : null
+                            : null;
+                        const pills = officialWeightsForCard
+                          ? activeGroups
+                              .map((g) => ({
+                                label: g.shortLabel,
+                                w: officialWeightsForCard[g.code] ?? 0,
+                              }))
+                              .sort((a, b) => b.w - a.w)
+                              .slice(0, 2)
+                              .map((x) => `${x.label} ${Math.round(x.w)}%`)
+                          : p.topCategories;
+                        return pills.map((cat) => (
+                          <span
+                            key={cat}
+                            className="rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 ring-1 ring-stone-200/80"
+                          >
+                            {cat}
+                          </span>
+                        ));
+                      })()}
                     </div>
                   </button>
                 );
@@ -1246,9 +1262,10 @@ export function CitizenLayer({
           <nav aria-label="Navegação rápida" className="flex flex-wrap items-center gap-1.5 text-[11px]">
             {[
               ["#sec-veredito", "Veredito"],
+              ["#sec-comparador", "Comparar"],
+              ["#sec-boletim", "Boletim"],
               ["#sec-graficos", "Gráficos"],
               ["#sec-simulador", "Simulador"],
-              ["#sec-boletim", "Boletim"],
             ].map(([href, label]) => (
               <a
                 key={href}
@@ -1363,8 +1380,8 @@ export function CitizenLayer({
                     <div className="mt-1 font-editorial text-2xl font-semibold text-stone-900 tabular-nums">
                       {fmtBrl(personalStats.replacementNeededBrl, 0)}
                     </div>
-                    <div className="mt-1 text-[11px] leading-snug text-stone-600">
-                      Valor necessário hoje para manter o padrão de {fmtBrl(budgetBrl, 0)}
+                    <div className="mt-1 text-[11px] leading-snug text-stone-600 tabular-nums">
+                      {fmtBrl(budgetBrl, 0)} + {fmtPct(personalStats.cumPersonal)} acumulado
                     </div>
                   </div>
 
@@ -1373,8 +1390,8 @@ export function CitizenLayer({
                     <div className="mt-1 font-editorial text-2xl font-semibold text-[#C84B31] tabular-nums">
                       {fmtBrlSigned(personalStats.budgetImpactBrl, 0)}
                     </div>
-                    <div className="mt-1 text-[11px] leading-snug text-stone-600">
-                      Peso silencioso por mês ao fim de {horizonMonths} meses
+                    <div className="mt-1 text-[11px] leading-snug text-stone-600 tabular-nums">
+                      {fmtBrl(budgetBrl, 0)} × {fmtPct(personalStats.cumPersonal)} ({horizonMonths}m)
                     </div>
                   </div>
 
@@ -1656,6 +1673,33 @@ export function CitizenLayer({
         </div>
       </section>
 
+      {/* SIDE-BY-SIDE CITY COMPARATOR */}
+      <CityComparatorCard
+        regions={regions}
+        region={region}
+        profileLabel={activeProfileLabel}
+        activeWeights={activeWeights}
+        isOfficialDynamic={isOfficialDynamic}
+        budgetBrl={budgetBrl}
+        horizonMonths={horizonMonths}
+        primaryCumPersonalPct={personalStats.cumPersonal}
+        primaryBudgetImpactBrl={personalStats.budgetImpactBrl}
+        primaryNowcastPct={
+          regionalLiveNowcast?.point_forecast_pct ?? liveNowcast?.point_forecast_pct ?? null
+        }
+        onSelectRegion={onSelectRegion}
+      />
+
+      {/* MULTI-AGENT VERIFIED EDITORIAL BULLETIN */}
+      <div id="sec-boletim" className="scroll-mt-20">
+        <MultiAgentBulletin
+          bulletin={bulletin}
+          accentLabel="Boletim Mensal Verificado por Agentes"
+          subtitle="Produzido em grafo LangGraph e auditado número a número contra o DuckDB oficial."
+          onNavigateToArchitecture={onNavigateTechnical}
+        />
+      </div>
+
       {/* STORYTELLING CHARTS */}
       <section
         id="sec-graficos"
@@ -1719,140 +1763,20 @@ export function CitizenLayer({
       </section>
 
       {/* POCKET SHOCK SIMULATOR */}
-      <section
-        id="sec-simulador"
-        className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-[#C84B31]" />
-              <h3 className="font-editorial text-lg font-semibold text-stone-900">
-                Simulador "E se...?" no seu bolso
-              </h3>
-            </div>
-            <p className="mt-0.5 text-xs text-stone-500">
-              Teste cenários prontos em 1 clique ou ajuste os choques abaixo sobre os pesos reais de{" "}
-              {region.region_name} no seu perfil ({activeProfileLabel}). Simulação de efeito direto
-              (1ª ordem): não inclui repasses indiretos em frete ou cadeia produtiva.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {SHOCK_PRESETS.map((presetBtn) => {
-              const isActivePreset =
-                fuelShock === presetBtn.fuel &&
-                energyShock === presetBtn.energy &&
-                foodShock === presetBtn.food &&
-                rentShock === presetBtn.rent;
-              return (
-                <button
-                  key={presetBtn.id}
-                  type="button"
-                  aria-pressed={isActivePreset}
-                  onClick={() => {
-                    setFuelShock(presetBtn.fuel);
-                    setEnergyShock(presetBtn.energy);
-                    setFoodShock(presetBtn.food);
-                    setRentShock(presetBtn.rent);
-                  }}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-[#C84B31] focus-visible:outline-none ${
-                    isActivePreset
-                      ? "border-[#C84B31] bg-[#C84B31] text-white"
-                      : "border-stone-200 bg-[#FAF8F5] text-stone-700 hover:border-[#C84B31] hover:bg-orange-50/50 hover:text-[#C84B31]"
-                  }`}
-                >
-                  {presetBtn.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => {
-                setFuelShock(0);
-                setEnergyShock(0);
-                setFoodShock(0);
-                setRentShock(0);
-              }}
-              className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:bg-stone-100"
-            >
-              Zerar
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-            {[
-              { label: "Combustíveis e gás", val: fuelShock, set: setFuelShock },
-              { label: "Conta de luz residencial", val: energyShock, set: setEnergyShock },
-              { label: "Alimentação em casa", val: foodShock, set: setFoodShock },
-              { label: "Aluguel e taxas", val: rentShock, set: setRentShock },
-            ].map((item) => (
-              <div key={item.label} className="rounded-xl bg-[#FAF8F5] p-3.5 ring-1 ring-stone-200/70">
-                <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-stone-800">{item.label}</span>
-                  <span className="font-mono font-bold text-[#C84B31] tabular-nums">
-                    {item.val > 0 ? `+${item.val}%` : `${item.val}%`}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={-20}
-                  max={30}
-                  step={1}
-                  value={item.val}
-                  onChange={(e) => item.set(Number(e.target.value))}
-                  className="editorial-range editorial-range-terracotta mt-2.5 w-full"
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-col justify-between rounded-xl bg-stone-900 p-5 text-white lg:col-span-5">
-            <div>
-              <div className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
-                Impacto adicional no orçamento
-              </div>
-              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-editorial text-3xl font-semibold tabular-nums">
-                  {fmtBrlSigned(shockImpact.totalMonthlyBrl, 2)}/mês
-                </span>
-                <span className="text-xs font-semibold text-amber-300 tabular-nums">
-                  {fmtPp(shockImpact.totalPp)}
-                </span>
-              </div>
-              <div className="mt-1 text-xs text-stone-300 tabular-nums">
-                Equivalente a <strong>{fmtBrlSigned(shockImpact.totalAnnualBrl, 0)} por ano</strong> no
-                orçamento de {fmtBrl(budgetBrl, 0)}
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-xs">
-              {shockImpact.channels.map((ch) => (
-                <div key={ch.key} className="flex justify-between text-stone-300 tabular-nums">
-                  <span>
-                    {ch.label} ({ch.weight.toFixed(1).replace(".", ",")}% peso)
-                  </span>
-                  <span className="font-semibold text-white">
-                    {fmtBrlSigned(ch.monthlyBrl, 2)}/mês
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* MULTI-AGENT VERIFIED EDITORIAL BULLETIN */}
-      <div id="sec-boletim" className="scroll-mt-20">
-        <MultiAgentBulletin
-          bulletin={bulletin}
-          accentLabel="Boletim Mensal Verificado por Agentes"
-          subtitle="Produzido em grafo LangGraph e auditado número a número contra o DuckDB oficial."
-          onNavigateToArchitecture={onNavigateTechnical}
-        />
-      </div>
+      <PocketShockSimulator
+        regionName={region.region_name}
+        activeProfileLabel={activeProfileLabel}
+        budgetBrl={budgetBrl}
+        fuelShock={fuelShock}
+        energyShock={energyShock}
+        foodShock={foodShock}
+        rentShock={rentShock}
+        setFuelShock={setFuelShock}
+        setEnergyShock={setEnergyShock}
+        setFoodShock={setFoodShock}
+        setRentShock={setRentShock}
+        shockImpact={shockImpact}
+      />
     </div>
   );
 }

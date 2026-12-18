@@ -524,3 +524,92 @@ def test_fact_checker_downward_idiom_and_unit_disambiguation() -> None:
     )
     assert rep_bad.passed is False
     assert any("polarity mismatch" in err.lower() for err in rep_bad.errors)
+
+
+def test_regional_bulletin_uses_city_specific_nowcast(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
+    _seed_editorial_marts(settings)
+
+    # Seed regional São Paulo (3501) rows in dim_region, marts, and mart_nowcast_regional
+    from termometro_inflacao.processing.lakehouse import DeltaLakeManager
+
+    marts_lake = DeltaLakeManager(settings.marts_dir)
+    dim_region = pl.concat(
+        [
+            marts_lake.read_table("dim_region"),
+            pl.DataFrame(
+                {
+                    "region_code": ["3501"],
+                    "region_name": ["São Paulo - SP"],
+                    "region_level": ["N7"],
+                    "ibge_area_type": ["metropolitan_region"],
+                    "uf_code": ["SP"],
+                    "is_headline_brazil": [False],
+                }
+            ),
+        ]
+    )
+    decomp_sp = marts_lake.read_table("mart_shock_decomposition").with_columns(
+        pl.lit("3501").alias("region_code")
+    )
+    diff_sp = marts_lake.read_table("mart_diffusion_index").with_columns(
+        pl.lit("3501").alias("region_code")
+    )
+    gap_sp = marts_lake.read_table("mart_income_gap").with_columns(
+        pl.lit("3501").alias("region_code")
+    )
+    reg_nowcast = pl.DataFrame(
+        {
+            "run_id": ["test_run"],
+            "target_ref_month": ["2026-12"],
+            "as_of_date": ["2026-12-16"],
+            "is_live": [True],
+            "region_code": ["3501"],
+            "region_name": ["São Paulo - SP"],
+            "uf_code": ["SP"],
+            "has_ipca15": [True],
+            "methodology_tier": ["ipca15_umidas_spread"],
+            "national_anchor_pct": [0.78],
+            "predicted_spread_pp": [0.02],
+            "point_forecast_pct": [0.80],
+            "lower_80_pct": [0.62],
+            "upper_80_pct": [0.98],
+            "lower_95_pct": [0.51],
+            "upper_95_pct": [1.09],
+            "realized_pct": [None],
+            "ipca15_reg_curr_pct": [0.79],
+            "anp_uf_gas_mtd_pct": [0.4],
+        }
+    )
+    persist_mart_tables(
+        settings,
+        {
+            "dim_region": dim_region,
+            "mart_shock_decomposition": pl.concat(
+                [marts_lake.read_table("mart_shock_decomposition"), decomp_sp]
+            ),
+            "mart_diffusion_index": pl.concat(
+                [marts_lake.read_table("mart_diffusion_index"), diff_sp]
+            ),
+            "mart_income_gap": pl.concat([marts_lake.read_table("mart_income_gap"), gap_sp]),
+            "mart_nowcast_regional": reg_nowcast,
+        },
+        schema_mode="overwrite",
+    )
+
+    outcome = generate_editorial_bulletins(
+        settings=settings,
+        region_code="3501",
+        writer_mode="deterministic",
+    )
+    assert outcome.all_fact_checks_passed is True
+    citizen_b = outcome.bulletins[0]
+    assert citizen_b.cited_metrics["nowcast_point_pct"] == 0.80
+    assert citizen_b.cited_metrics["nowcast_lower_80_pct"] == 0.62
+    assert citizen_b.cited_metrics["nowcast_upper_80_pct"] == 0.98
+    assert "0,80%" in citizen_b.summary_md
+    assert any(
+        "mart_nowcast_regional" in s.tools_used
+        for s in citizen_b.agent_trace
+        if s.agent_id == "nowcast_economist"
+    )

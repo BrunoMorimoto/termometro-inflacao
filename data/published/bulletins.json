@@ -6,8 +6,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "1",
     "audience_layer": "citizen",
-    "title": "Inflação de novembro de 2026",
-    "summary_md": "A inflação oficial de novembro de 2026 registrou alta de 0,36%, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 1,7%. Por outro lado, o grupo Transportes ajudou a aliviar o orçamento das famílias, com queda de 0,37% no período.\n\nO espalhamento da alta de preços atingiu uma difusão de 58,36% dos itens pesquisados. No recorte por poder aquisitivo, a variação mensal sentida pela baixa renda foi de 0,41%, enquanto a alta renda registrou 0,33%.\n\nPara o próximo mês, a prévia indica uma alta de 0,78%, sendo que a faixa mais provável com 80% de confiança vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Brasil (N1), índice cheio nacional agregado pelo IBGE a partir das 16 áreas pesquisadas.",
+    "title": "Inflação oficial acelera em novembro de 2026 puxada por Alimentação e bebidas",
+    "summary_md": "Em novembro de 2026, a inflação oficial medida pelo índice cheio registrou alta de 0,36%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 1,7%. Por outro lado, o grupo Transportes ajudou a aliviar o orçamento das famílias, com recuo de -0,37% no mês.\n\nO espalhamento da alta de preços, medido pela difusão, atingiu 58,36% dos itens pesquisados. No recorte por poder aquisitivo, a inflação mensal da baixa renda ficou em 0,412%, enquanto a alta renda registrou variação de 0,3292%.\n\nPara o próximo mês, a prévia aponta que o índice deve ficar em 0,7818%, sendo que a faixa mais provável (80% de confiança) vai de 0,6692% a 0,8944%.\n\n> Escopo geográfico: Brasil (N1), índice cheio nacional agregado pelo IBGE a partir das 16 áreas pesquisadas.",
     "cited_metrics": {
       "headline_pct": 0.36,
       "explained_sum_pp": 0.363936,
@@ -38,10 +38,10 @@
       "mintrace_skill_vs_focus_pct": 3.94
     },
     "fact_check_passed": true,
-    "revision_count": 1,
+    "revision_count": 2,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -66,7 +66,7 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou U-MIDAS + MinTrace Brasil para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
@@ -74,9 +74,9 @@
           "mart_nowcast_metrics"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,78% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -98,14 +98,43 @@
         "step_order": 4,
         "agent_id": "fact_checker",
         "agent_label": "Agente Fact-Checker Determinístico",
-        "status": "completed",
-        "summary": "Auditou 10 números na versão Cidadão e 28 na versão Técnica contra cited_metrics.",
+        "status": "revised",
+        "summary": "Auditou 10 números na versão Cidadão e 0 na versão Técnica contra cited_metrics.",
         "tools_used": [
           "verify_bulletin_numbers (regex + numeric tolerance)"
         ],
         "highlights": [
           "Cidadão: APROVADO (10 números auditados, 0 sem lastro)",
-          "Técnico: APROVADO (28 números auditados, 0 sem lastro)"
+          "Técnico: REPROVADO (0 números auditados, 0 sem lastro)"
+        ]
+      },
+      {
+        "step_order": 5,
+        "agent_id": "editorial_writer",
+        "agent_label": "Agente Redator Editorial",
+        "status": "revised",
+        "summary": "Revisou rascunho após feedback do Fact-Checker em modo 'gemini'.",
+        "tools_used": [
+          "writer_mode:gemini"
+        ],
+        "highlights": [
+          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
+          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
+          "Iteração de redação #2"
+        ]
+      },
+      {
+        "step_order": 6,
+        "agent_id": "fact_checker",
+        "agent_label": "Agente Fact-Checker Determinístico",
+        "status": "completed",
+        "summary": "Auditou 10 números na versão Cidadão e 25 na versão Técnica contra cited_metrics.",
+        "tools_used": [
+          "verify_bulletin_numbers (regex + numeric tolerance)"
+        ],
+        "highlights": [
+          "Cidadão: APROVADO (10 números auditados, 0 sem lastro)",
+          "Técnico: APROVADO (25 números auditados, 0 sem lastro)"
         ]
       }
     ],
@@ -125,7 +154,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.37,
+        "extracted_value": -0.37,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.37,
         "abs_diff": 0.0,
@@ -136,6 +165,239 @@
         "matched_metric_key": "diffusion_pct",
         "reference_value": 58.36,
         "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.412,
+        "matched_metric_key": "low_income_monthly_pct",
+        "reference_value": 0.412,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.3292,
+        "matched_metric_key": "high_income_monthly_pct",
+        "reference_value": 0.3292,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.7818,
+        "matched_metric_key": "nowcast_point_pct",
+        "reference_value": 0.7818,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 80.0,
+        "matched_metric_key": "confidence_level_constant",
+        "reference_value": 80.0,
+        "abs_diff": 0.0,
+        "status": "allowed_constant"
+      },
+      {
+        "extracted_value": 0.6692,
+        "matched_metric_key": "nowcast_lower_80_pct",
+        "reference_value": 0.6692,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.8944,
+        "matched_metric_key": "nowcast_upper_80_pct",
+        "reference_value": 0.8944,
+        "abs_diff": 0.0,
+        "status": "verified"
+      }
+    ]
+  },
+  {
+    "bulletin_id": "bulletin_2026-11_2026-12_reg1_technical",
+    "ref_month": "2026-11",
+    "target_nowcast_month": "2026-12",
+    "as_of_date": "2026-12-16",
+    "region_code": "1",
+    "audience_layer": "technical",
+    "title": "Termômetro Real da Inflação - novembro de 2026",
+    "summary_md": "O índice cheio registrou alta de 0,36% em novembro de 2026, acompanhado por um residual de -0,00 p.p. e uma difusão de 58,36%. O grupo Alimentação e bebidas liderou as pressões de alta, subindo 1,7% e gerando um impacto de 0,37 p.p., enquanto Transportes recuou 0,37%, exercendo impacto de -0,07 p.p.\n\nNo recorte de renda, a inflação das famílias de baixa renda foi de 0,41%, comparada a 0,33% para a alta renda, resultando em um diferencial de 0,08 p.p. Em 12 meses, as taxas situaram-se em 4,82% para a baixa renda e 4,81% para a alta renda, com spread de 0,02 p.p. O modelo econométrico apresentou R² = 0,52.\n\nPara o nowcast de dezembro de 2026, apurado em 16/dez/2026, projeta-se uma alta de 0,78% (nowcast_point_pct), com o grupo Alimentação e bebidas contribuindo com 0,35 p.p. O intervalo de confiança de 80% vai de 0,67% a 0,89%, enquanto o de 95% oscila entre 0,62% e 0,95%. A mediana do Focus aponta para 0,70%, e o modelo MinTrace registra RMSE de 0,12 p.p., superando a referência de mercado em 3,94%.\n\n> Escopo geográfico: Brasil (N1), índice cheio nacional agregado pelo IBGE a partir das 16 áreas pesquisadas.",
+    "cited_metrics": {
+      "headline_pct": 0.36,
+      "explained_sum_pp": 0.363936,
+      "residual_pp": -0.003936,
+      "top_up_group_pp": 0.368929,
+      "top_up_group_monthly_pct": 1.7,
+      "free_pp": 0.374887,
+      "administered_pp": -0.01014,
+      "diffusion_pct": 58.36,
+      "diffusion_3m_ma_pct": 58.18,
+      "low_income_monthly_pct": 0.412,
+      "high_income_monthly_pct": 0.3292,
+      "gap_low_minus_high_pp": 0.0828,
+      "top_down_group_pp": -0.074108,
+      "top_down_group_monthly_pct": -0.37,
+      "low_income_12m_pct": 4.8236,
+      "high_income_12m_pct": 4.8073,
+      "gap_12m_pp": 0.0163,
+      "structural_r2": 0.5201,
+      "nowcast_point_pct": 0.7818,
+      "nowcast_top_group_pp": 0.345495,
+      "nowcast_lower_80_pct": 0.6692,
+      "nowcast_upper_80_pct": 0.8944,
+      "nowcast_lower_95_pct": 0.6154,
+      "nowcast_upper_95_pct": 0.9482,
+      "focus_median_pct": 0.6973,
+      "mintrace_rmse_pp": 0.1182,
+      "mintrace_skill_vs_focus_pct": 3.94
+    },
+    "fact_check_passed": true,
+    "revision_count": 2,
+    "used_fallback": false,
+    "writer_mode": "gemini",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
+    "agent_trace": [
+      {
+        "step_order": 1,
+        "agent_id": "accounting_analyst",
+        "agent_label": "Agente Analista Contábil",
+        "status": "completed",
+        "summary": "Conciliou a identidade contábil do IPCA de Brasil (2026-11), extraiu difusão de subitens e diferencial por renda.",
+        "tools_used": [
+          "get_shock_decomposition (N1 e N3)",
+          "get_diffusion_series",
+          "get_income_gap_series",
+          "get_structural_shocks"
+        ],
+        "highlights": [
+          "IPCA cheio: 0,36% (resíduo -0,004 p.p.)",
+          "Maior pressão: Alimentação e bebidas (+0,37 p.p.)",
+          "Difusão: 58,36% dos subitens em alta"
+        ]
+      },
+      {
+        "step_order": 2,
+        "agent_id": "nowcast_economist",
+        "agent_label": "Agente Economista de Nowcast",
+        "status": "completed",
+        "summary": "Analisou U-MIDAS + MinTrace Brasil para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "tools_used": [
+          "get_nowcast_summary (hierarchical_mintrace)",
+          "mart_nowcast_runs",
+          "mart_nowcast_group_forecasts",
+          "mart_nowcast_metrics"
+        ],
+        "highlights": [
+          "Nowcast 2026-12: 0,78% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
+        ]
+      },
+      {
+        "step_order": 3,
+        "agent_id": "editorial_writer",
+        "agent_label": "Agente Redator Editorial",
+        "status": "completed",
+        "summary": "Redigiu boletins Cidadão e Técnico em modo 'gemini'.",
+        "tools_used": [
+          "writer_mode:gemini"
+        ],
+        "highlights": [
+          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
+          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
+          "Iteração de redação #1"
+        ]
+      },
+      {
+        "step_order": 4,
+        "agent_id": "fact_checker",
+        "agent_label": "Agente Fact-Checker Determinístico",
+        "status": "revised",
+        "summary": "Auditou 10 números na versão Cidadão e 0 na versão Técnica contra cited_metrics.",
+        "tools_used": [
+          "verify_bulletin_numbers (regex + numeric tolerance)"
+        ],
+        "highlights": [
+          "Cidadão: APROVADO (10 números auditados, 0 sem lastro)",
+          "Técnico: REPROVADO (0 números auditados, 0 sem lastro)"
+        ]
+      },
+      {
+        "step_order": 5,
+        "agent_id": "editorial_writer",
+        "agent_label": "Agente Redator Editorial",
+        "status": "revised",
+        "summary": "Revisou rascunho após feedback do Fact-Checker em modo 'gemini'.",
+        "tools_used": [
+          "writer_mode:gemini"
+        ],
+        "highlights": [
+          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
+          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
+          "Iteração de redação #2"
+        ]
+      },
+      {
+        "step_order": 6,
+        "agent_id": "fact_checker",
+        "agent_label": "Agente Fact-Checker Determinístico",
+        "status": "completed",
+        "summary": "Auditou 10 números na versão Cidadão e 25 na versão Técnica contra cited_metrics.",
+        "tools_used": [
+          "verify_bulletin_numbers (regex + numeric tolerance)"
+        ],
+        "highlights": [
+          "Cidadão: APROVADO (10 números auditados, 0 sem lastro)",
+          "Técnico: APROVADO (25 números auditados, 0 sem lastro)"
+        ]
+      }
+    ],
+    "fact_check_audit": [
+      {
+        "extracted_value": 0.36,
+        "matched_metric_key": "headline_pct",
+        "reference_value": 0.36,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": -0.0,
+        "matched_metric_key": "residual_pp",
+        "reference_value": -0.003936,
+        "abs_diff": 0.003936,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 58.36,
+        "matched_metric_key": "diffusion_pct",
+        "reference_value": 58.36,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 1.7,
+        "matched_metric_key": "top_up_group_monthly_pct",
+        "reference_value": 1.7,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.37,
+        "matched_metric_key": "top_up_group_pp",
+        "reference_value": 0.368929,
+        "abs_diff": 0.001071,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.37,
+        "matched_metric_key": "top_down_group_monthly_pct",
+        "reference_value": -0.37,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": -0.07,
+        "matched_metric_key": "top_down_group_pp",
+        "reference_value": -0.074108,
+        "abs_diff": 0.004108,
         "status": "verified"
       },
       {
@@ -153,10 +415,45 @@
         "status": "verified"
       },
       {
+        "extracted_value": 0.08,
+        "matched_metric_key": "gap_low_minus_high_pp",
+        "reference_value": 0.0828,
+        "abs_diff": 0.0028,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 4.82,
+        "matched_metric_key": "low_income_12m_pct",
+        "reference_value": 4.8236,
+        "abs_diff": 0.0036,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 4.81,
+        "matched_metric_key": "low_income_12m_pct",
+        "reference_value": 4.8236,
+        "abs_diff": 0.0136,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.02,
+        "matched_metric_key": "gap_12m_pp",
+        "reference_value": 0.0163,
+        "abs_diff": 0.0037,
+        "status": "verified"
+      },
+      {
         "extracted_value": 0.78,
         "matched_metric_key": "nowcast_point_pct",
         "reference_value": 0.7818,
         "abs_diff": 0.0018,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.35,
+        "matched_metric_key": "nowcast_top_group_pp",
+        "reference_value": 0.345495,
+        "abs_diff": 0.004505,
         "status": "verified"
       },
       {
@@ -179,280 +476,6 @@
         "reference_value": 0.8944,
         "abs_diff": 0.0044,
         "status": "verified"
-      }
-    ]
-  },
-  {
-    "bulletin_id": "bulletin_2026-11_2026-12_reg1_technical",
-    "ref_month": "2026-11",
-    "target_nowcast_month": "2026-12",
-    "as_of_date": "2026-12-16",
-    "region_code": "1",
-    "audience_layer": "technical",
-    "title": "Termômetro Real da Inflação: Análise Técnica de Novembro de 2026",
-    "summary_md": "Em novembro de 2026, o índice cheio registrou alta de 0,36%, com um resíduo de -0,003936 p.p. O grupo Alimentação e bebidas liderou as pressões de alta com variação de 1,7% e impacto de 0,368929 p.p., enquanto Transportes recuou -0,37%, contribuindo com -0,074108 p.p. Os preços livres avançaram 0,374887 p.p. e os administrados registraram -0,01014 p.p. A difusão ficou em 58,36%, com média móvel de três meses em 58,18%. Na desagregação por renda, a inflação das famílias de baixa renda foi de 0,412% e a de alta renda atingiu 0,3292%, gerando um diferencial (gap) de 0,0828 p.p. No acumulado em 12 meses, as variações foram de 4,8236% para baixa renda e 4,8073% para alta renda, com gap de 0,0163 p.p. O modelo estrutural apresentou R² = 0,5201. Para o nowcast de dezembro de 2026, projetado em 16/12/2026, a ponta aponta para alta de 0,7818%, com o grupo Alimentação e bebidas respondendo por 0,345495 p.p. Os intervalos de confiança indicam limites de 0,6692% a 0,8944% (80%) e de 0,6154% a 0,9482% (95%), comparados à mediana do Focus de 0,6973% e RMSE de MinTrace de 0,1182 p.p., resultando em um ganho de acurácia (skill) de 3,94% frente ao mercado.\n\n> Escopo geográfico: Brasil (N1), índice cheio nacional agregado pelo IBGE a partir das 16 áreas pesquisadas.",
-    "cited_metrics": {
-      "headline_pct": 0.36,
-      "explained_sum_pp": 0.363936,
-      "residual_pp": -0.003936,
-      "top_up_group_pp": 0.368929,
-      "top_up_group_monthly_pct": 1.7,
-      "free_pp": 0.374887,
-      "administered_pp": -0.01014,
-      "diffusion_pct": 58.36,
-      "diffusion_3m_ma_pct": 58.18,
-      "low_income_monthly_pct": 0.412,
-      "high_income_monthly_pct": 0.3292,
-      "gap_low_minus_high_pp": 0.0828,
-      "top_down_group_pp": -0.074108,
-      "top_down_group_monthly_pct": -0.37,
-      "low_income_12m_pct": 4.8236,
-      "high_income_12m_pct": 4.8073,
-      "gap_12m_pp": 0.0163,
-      "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
-      "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
-      "focus_median_pct": 0.6973,
-      "mintrace_rmse_pp": 0.1182,
-      "mintrace_skill_vs_focus_pct": 3.94
-    },
-    "fact_check_passed": true,
-    "revision_count": 1,
-    "used_fallback": false,
-    "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
-    "agent_trace": [
-      {
-        "step_order": 1,
-        "agent_id": "accounting_analyst",
-        "agent_label": "Agente Analista Contábil",
-        "status": "completed",
-        "summary": "Conciliou a identidade contábil do IPCA de Brasil (2026-11), extraiu difusão de subitens e diferencial por renda.",
-        "tools_used": [
-          "get_shock_decomposition (N1 e N3)",
-          "get_diffusion_series",
-          "get_income_gap_series",
-          "get_structural_shocks"
-        ],
-        "highlights": [
-          "IPCA cheio: 0,36% (resíduo -0,004 p.p.)",
-          "Maior pressão: Alimentação e bebidas (+0,37 p.p.)",
-          "Difusão: 58,36% dos subitens em alta"
-        ]
-      },
-      {
-        "step_order": 2,
-        "agent_id": "nowcast_economist",
-        "agent_label": "Agente Economista de Nowcast",
-        "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
-        "tools_used": [
-          "get_nowcast_summary (hierarchical_mintrace)",
-          "mart_nowcast_runs",
-          "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
-        ],
-        "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
-        ]
-      },
-      {
-        "step_order": 3,
-        "agent_id": "editorial_writer",
-        "agent_label": "Agente Redator Editorial",
-        "status": "completed",
-        "summary": "Redigiu boletins Cidadão e Técnico em modo 'gemini'.",
-        "tools_used": [
-          "writer_mode:gemini"
-        ],
-        "highlights": [
-          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
-          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
-          "Iteração de redação #1"
-        ]
-      },
-      {
-        "step_order": 4,
-        "agent_id": "fact_checker",
-        "agent_label": "Agente Fact-Checker Determinístico",
-        "status": "completed",
-        "summary": "Auditou 10 números na versão Cidadão e 28 na versão Técnica contra cited_metrics.",
-        "tools_used": [
-          "verify_bulletin_numbers (regex + numeric tolerance)"
-        ],
-        "highlights": [
-          "Cidadão: APROVADO (10 números auditados, 0 sem lastro)",
-          "Técnico: APROVADO (28 números auditados, 0 sem lastro)"
-        ]
-      }
-    ],
-    "fact_check_audit": [
-      {
-        "extracted_value": 0.36,
-        "matched_metric_key": "headline_pct",
-        "reference_value": 0.36,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": -0.003936,
-        "matched_metric_key": "residual_pp",
-        "reference_value": -0.003936,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 1.7,
-        "matched_metric_key": "top_up_group_monthly_pct",
-        "reference_value": 1.7,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.368929,
-        "matched_metric_key": "top_up_group_pp",
-        "reference_value": 0.368929,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": -0.37,
-        "matched_metric_key": "top_down_group_monthly_pct",
-        "reference_value": -0.37,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": -0.074108,
-        "matched_metric_key": "top_down_group_pp",
-        "reference_value": -0.074108,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.374887,
-        "matched_metric_key": "free_pp",
-        "reference_value": 0.374887,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": -0.01014,
-        "matched_metric_key": "administered_pp",
-        "reference_value": -0.01014,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 58.36,
-        "matched_metric_key": "diffusion_pct",
-        "reference_value": 58.36,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 58.18,
-        "matched_metric_key": "diffusion_3m_ma_pct",
-        "reference_value": 58.18,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.412,
-        "matched_metric_key": "low_income_monthly_pct",
-        "reference_value": 0.412,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.3292,
-        "matched_metric_key": "high_income_monthly_pct",
-        "reference_value": 0.3292,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.0828,
-        "matched_metric_key": "gap_low_minus_high_pp",
-        "reference_value": 0.0828,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 4.8236,
-        "matched_metric_key": "low_income_12m_pct",
-        "reference_value": 4.8236,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 4.8073,
-        "matched_metric_key": "high_income_12m_pct",
-        "reference_value": 4.8073,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.0163,
-        "matched_metric_key": "gap_12m_pp",
-        "reference_value": 0.0163,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.7818,
-        "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.345495,
-        "matched_metric_key": "nowcast_top_group_pp",
-        "reference_value": 0.345495,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.6692,
-        "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.8944,
-        "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 80.0,
-        "matched_metric_key": "confidence_level_constant",
-        "reference_value": 80.0,
-        "abs_diff": 0.0,
-        "status": "allowed_constant"
-      },
-      {
-        "extracted_value": 0.6154,
-        "matched_metric_key": "nowcast_lower_95_pct",
-        "reference_value": 0.6154,
-        "abs_diff": 0.0,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.9482,
-        "matched_metric_key": "nowcast_upper_95_pct",
-        "reference_value": 0.9482,
-        "abs_diff": 0.0,
-        "status": "verified"
       },
       {
         "extracted_value": 95.0,
@@ -462,17 +485,31 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.6973,
-        "matched_metric_key": "focus_median_pct",
-        "reference_value": 0.6973,
-        "abs_diff": 0.0,
+        "extracted_value": 0.62,
+        "matched_metric_key": "nowcast_lower_95_pct",
+        "reference_value": 0.6154,
+        "abs_diff": 0.0046,
         "status": "verified"
       },
       {
-        "extracted_value": 0.1182,
+        "extracted_value": 0.95,
+        "matched_metric_key": "nowcast_upper_95_pct",
+        "reference_value": 0.9482,
+        "abs_diff": 0.0018,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.7,
+        "matched_metric_key": "focus_median_pct",
+        "reference_value": 0.6973,
+        "abs_diff": 0.0027,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.12,
         "matched_metric_key": "mintrace_rmse_pp",
         "reference_value": 0.1182,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0018,
         "status": "verified"
       },
       {
@@ -483,10 +520,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.5201,
+        "extracted_value": 0.52,
         "matched_metric_key": "structural_r2",
         "reference_value": 0.5201,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0001,
         "status": "verified"
       }
     ]
@@ -498,8 +535,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "2800308",
     "audience_layer": "citizen",
-    "title": "Inflação em Aracaju - SE acelera em novembro de 2026 com pressão dos alimentos",
-    "summary_md": "A inflação oficial em Aracaju - SE registrou alta de 0,48% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 2,82%, enquanto o grupo Habitação ajudou a aliviar os preços com queda de 1,17%.\n\nO espalhamento da alta, medido pela difusão, atingiu 53,21% dos itens pesquisados. O impacto no bolso foi mais intenso para a faixa de baixa renda, que teve variação mensal de 0,52%, em comparação com a alta renda, que registrou 0,44%.\n\nPara o próximo mês, a prévia indica uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Aracaju - SE (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de novembro de 2026 registra alta em Aracaju - SE com forte pressão dos alimentos",
+    "summary_md": "O custo de vida em Aracaju - SE registrou alta de 0,48% em novembro de 2026. O principal motor da inflação foi o grupo Alimentação e bebidas, que subiu 2,82%, enquanto o grupo Habitação ajudou a aliviar os preços ao registrar queda de 1,17%.\n\nO espalhamento da alta medido pela difusão ficou em 53,21%. O impacto no bolso foi mais intenso para a faixa de baixa renda, que teve variação mensal de 0,52%, do que para a alta renda, cuja alta mensal foi de 0,44%.\n\nPara o próximo mês, a prévia indica que a inflação deve ficar em 0,80%, sendo que a faixa mais provável (80% de confiança) vai de 0,46% a 1,15%.\n\n> Escopo geográfico: Aracaju - SE (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.48,
       "explained_sum_pp": 0.4771,
@@ -519,12 +556,12 @@
       "high_income_12m_pct": 5.5314,
       "gap_12m_pp": 0.1086,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.804567,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.460279,
+      "nowcast_upper_80_pct": 1.148855,
+      "nowcast_lower_95_pct": 0.119393,
+      "nowcast_upper_95_pct": 1.489741,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -533,7 +570,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -558,17 +595,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (âncora Brasil + ANP SE) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,80% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -644,10 +682,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.8,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.804566894230424,
+        "abs_diff": 0.004567,
         "status": "verified"
       },
       {
@@ -658,17 +696,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.46,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.46027899731573385,
+        "abs_diff": 0.000279,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.15,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.1488547911451144,
+        "abs_diff": 0.001145,
         "status": "verified"
       }
     ]
@@ -680,8 +718,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "3101",
     "audience_layer": "citizen",
-    "title": "Inflação de Belo Horizonte - MG em novembro de 2026",
-    "summary_md": "A inflação oficial de Belo Horizonte - MG registrou alta de 0,55% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 1,97%, enquanto o grupo Saúde e cuidados pessoais ajudou a aliviar o orçamento das famílias, com variação de -0,3%.\n\nO espalhamento da alta, medido pela difusão, atingiu 46,32% dos itens pesquisados. No recorte por poder aquisitivo, a variação mensal foi de 0,57% para a baixa renda e de 0,53% para a alta renda.\n\nPara a prévia de dezembro de 2026, a projeção aponta alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Belo Horizonte - MG (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de Belo Horizonte - MG em Nov/2026",
+    "summary_md": "A inflação oficial de Belo Horizonte - MG registrou alta de 0,55% em novembro de 2026, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 1,97%. Em contrapartida, o grupo Saúde e cuidados pessoais ajudou a aliviar os preços, registrando queda de 0,3% no mês.\n\nO espalhamento da alta, medido pela difusão, atingiu 46,32% dos itens pesquisados. No impacto sobre o orçamento familiar, a alta renda teve variação de 0,5281%, enquanto a baixa renda registrou alta de 0,5735%.\n\nPara o próximo mês, a prévia aponta alta de 0,8481%, sendo que a faixa mais provável (80% de confiança) vai de 0,5933% a 1,1028%.\n\n> Escopo geográfico: Belo Horizonte - MG (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.55,
       "explained_sum_pp": 0.547198,
@@ -701,12 +739,12 @@
       "high_income_12m_pct": 5.23,
       "gap_12m_pp": -0.0321,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.848066,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.593349,
+      "nowcast_upper_80_pct": 1.102782,
+      "nowcast_lower_95_pct": 0.348511,
+      "nowcast_upper_95_pct": 1.347621,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -715,7 +753,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -740,17 +778,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP MG) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,85% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -798,7 +837,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": -0.3,
+        "extracted_value": 0.3,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.3,
         "abs_diff": 0.0,
@@ -812,24 +851,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.57,
-        "matched_metric_key": "low_income_monthly_pct",
-        "reference_value": 0.5735,
-        "abs_diff": 0.0035,
-        "status": "verified"
-      },
-      {
-        "extracted_value": 0.53,
+        "extracted_value": 0.5281,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": 0.5281,
-        "abs_diff": 0.0019,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.5735,
+        "matched_metric_key": "low_income_monthly_pct",
+        "reference_value": 0.5735,
+        "abs_diff": 0.0,
+        "status": "verified"
+      },
+      {
+        "extracted_value": 0.8481,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8480657139280736,
+        "abs_diff": 3.4e-05,
         "status": "verified"
       },
       {
@@ -840,17 +879,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.5933,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.5933493764858178,
+        "abs_diff": 4.9e-05,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.1028,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.1027820513703295,
+        "abs_diff": 1.8e-05,
         "status": "verified"
       }
     ]
@@ -862,8 +901,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "1501",
     "audience_layer": "citizen",
-    "title": "Inflação de novembro de 2026 em Belém - PA",
-    "summary_md": "A inflação oficial de novembro de 2026 em Belém - PA registrou alta de 0,16%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 1,77%, enquanto o grupo Transportes ajudou a aliviar os bolsos com queda de 1,45%.\n\nO espalhamento da alta medido pela difusão ficou em 49,57%. No recorte por faixa de rendimento para o mês, a variação foi de 0,15% para a baixa renda e de 0,16% para a alta renda.\n\nPara o próximo mês, a prévia aponta uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Belém - PA (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação em Belém - PA em novembro de 2026",
+    "summary_md": "A inflação oficial em Belém - PA registrou alta de 0,16% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que avançou 1,77%. Por outro lado, o grupo Transportes ajudou a aliviar o orçamento das famílias, recuando 1,45% no período.\n\nO espalhamento da alta de preços, medido pela difusão, ficou em 49,57%. Na análise por faixa de rendimento, a variação mensal foi de 0,1538% para a baixa renda e de 0,1628% para a alta renda.\n\nPara o próximo mês, a prévia aponta uma alta de 0,7597865268445156%, sendo que a faixa mais provável (80% de confiança) vai de 0,4470693811332265% a 1,0725036725558048%.\n\n> Escopo geográfico: Belém - PA (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.16,
       "explained_sum_pp": 0.159047,
@@ -883,12 +922,12 @@
       "high_income_12m_pct": 4.5592,
       "gap_12m_pp": -0.0779,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.759787,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.447069,
+      "nowcast_upper_80_pct": 1.072504,
+      "nowcast_lower_95_pct": 0.385176,
+      "nowcast_upper_95_pct": 1.134397,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -897,7 +936,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -922,17 +961,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP PA) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,76% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -994,24 +1034,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.15,
+        "extracted_value": 0.1538,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.1538,
-        "abs_diff": 0.0038,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
-        "extracted_value": 0.16,
+        "extracted_value": 0.1628,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.1538,
-        "abs_diff": 0.0062,
+        "abs_diff": 0.009,
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.7597865268445156,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.7597865268445156,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
@@ -1022,17 +1062,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.4470693811332265,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.4470693811332265,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.0725036725558048,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.0725036725558048,
+        "abs_diff": 0.0,
         "status": "verified"
       }
     ]
@@ -1044,8 +1084,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "5300108",
     "audience_layer": "citizen",
-    "title": "Inflação de Brasília - DF em novembro de 2026",
-    "summary_md": "A inflação oficial em Brasília - DF registrou alta de 0,14% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 1,34%. Por outro lado, o grupo Transportes ajudou a aliviar o orçamento das famílias, com recuo de 1,08% no mês.\n\nO espalhamento dos aumentos de preços, medido pela difusão, atingiu 54,67% no período. No recorte por faixa de rendimento, a baixa renda sentiu uma alta mensal de 0,18%, enquanto a alta renda registrou variação de 0,11%.\n\nPara o próximo mês, a prévia indica uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,69% a 0,89%.\n\n> Escopo geográfico: Brasília - DF (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de novembro de 2026 em Brasília - DF",
+    "summary_md": "A inflação oficial em Brasília - DF registrou alta de 0,14% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 1,34%, enquanto os preços foram aliviados pelo grupo Transportes, que recuou 1,08%.\n\nO espalhamento da alta, medido pela difusão, atingiu 54,67% dos itens pesquisados. No impacto sobre o orçamento das famílias, a alta foi mais intensa para a baixa renda, que registrou variação de 0,18%, do que para a alta renda, que marcou 0,11% no mês.\n\nPara o próximo mês, a prévia aponta uma alta de 0,75%, sendo que a faixa mais provável (80% de confiança) vai de 0,42% a 1,08%.\n\n> Escopo geográfico: Brasília - DF (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.14,
       "explained_sum_pp": 0.141333,
@@ -1065,12 +1105,12 @@
       "high_income_12m_pct": 4.7082,
       "gap_12m_pp": -0.0735,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.749868,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.42172,
+      "nowcast_upper_80_pct": 1.078016,
+      "nowcast_lower_95_pct": 0.358177,
+      "nowcast_upper_95_pct": 1.141559,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1079,7 +1119,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -1104,17 +1144,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP DF) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,75% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -1190,10 +1231,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.75,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.7498680271826935,
+        "abs_diff": 0.000132,
         "status": "verified"
       },
       {
@@ -1204,17 +1245,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.69,
-        "matched_metric_key": "focus_median_pct",
-        "reference_value": 0.6973,
-        "abs_diff": 0.0073,
+        "extracted_value": 0.42,
+        "matched_metric_key": "nowcast_lower_80_pct",
+        "reference_value": 0.42171983652770567,
+        "abs_diff": 0.00172,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.08,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.0780162178376813,
+        "abs_diff": 0.001984,
         "status": "verified"
       }
     ]
@@ -1226,8 +1267,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "5002704",
     "audience_layer": "citizen",
-    "title": "Inflação em Campo Grande - MS acelera em novembro de 2026",
-    "summary_md": "A inflação oficial em Campo Grande - MS registrou alta de 0,86% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 3,39%, enquanto o grupo Saúde e cuidados pessoais ajudou a aliviar os bolsos com queda de -0,4% no mês.\n\nO espalhamento da alta dos preços atingiu uma difusão de 57,39% dos itens pesquisados. No recorte por faixa de rendimento, o impacto no mês foi mais intenso para a baixa renda, que teve variação de 1%, do que para a alta renda, que registrou 0,77%.\n\nPara o próximo mês, a prévia aponta alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Campo Grande - MS (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação em Campo Grande - MS em novembro de 2026",
+    "summary_md": "A inflação oficial de Campo Grande - MS registrou alta de 0,86% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 3,39%, enquanto o grupo Saúde e cuidados pessoais ajudou a aliviar os preços com queda de 0,4% no período.\n\nO espalhamento da alta ficou evidente com uma difusão de 57,39%. No impacto sobre o orçamento das famílias, a inflação da baixa renda foi de 1%, superando o resultado da alta renda, que ficou em 0,77%.\n\nPara o próximo mês, a prévia aponta uma variação de 0,85%, sendo que a faixa mais provável (80% de confiança) vai de 0,31% a 1,4%.\n\n> Escopo geográfico: Campo Grande - MS (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.86,
       "explained_sum_pp": 0.862752,
@@ -1247,12 +1288,12 @@
       "high_income_12m_pct": 5.919,
       "gap_12m_pp": 0.3905,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.850583,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.305991,
+      "nowcast_upper_80_pct": 1.395176,
+      "nowcast_lower_95_pct": 0.140617,
+      "nowcast_upper_95_pct": 1.56055,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1261,7 +1302,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -1286,17 +1327,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (âncora Brasil + ANP MS) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,85% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -1344,7 +1386,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": -0.4,
+        "extracted_value": 0.4,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.4,
         "abs_diff": 0.0,
@@ -1372,10 +1414,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.85,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8505834466358879,
+        "abs_diff": 0.000583,
         "status": "verified"
       },
       {
@@ -1386,17 +1428,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.31,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.305991156064748,
+        "abs_diff": 0.004009,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.4,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.395175737207028,
+        "abs_diff": 0.004824,
         "status": "verified"
       }
     ]
@@ -1408,8 +1450,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "4101",
     "audience_layer": "citizen",
-    "title": "Inflação de Curitiba avança em novembro de 2026 puxada por Alimentação e bebidas",
-    "summary_md": "A inflação oficial de Curitiba - PR marcou 0,13% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 1,27%, enquanto o alívio nos preços veio do grupo Transportes, que recuou 0,4%.\n\nO espalhamento da alta medido pela difusão atingiu 50,0%. No impacto por faixa de rendimento, a baixa renda registrou variação mensal de 0,1395%, enquanto a alta renda marcou 0,1178%.\n\nPara o próximo mês, a prévia aponta um avanço de 0,7818%, sendo que a faixa mais provável (80% de confiança) vai de 0,6692% a 0,8944%.\n\n> Escopo geográfico: Curitiba - PR (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação em Curitiba avança em novembro de 2026 com pressão de alimentos",
+    "summary_md": "O custo de vida na capital paranaense registrou alta de 0,13% em novembro de 2026. O principal motor da inflação no período foi o grupo Alimentação e bebidas, que avançou 1,27%, enquanto o grupo Transportes ajudou a aliviar o orçamento das famílias com queda de 0,4%.\n\nO espalhamento da alta, medido pela difusão, ficou em 50%. Com esse resultado, a variação mensal pesou mais sobre a baixa renda, que teve alta de 0,14%, do que sobre a alta renda, cuja variação foi de 0,12%.\n\nPara o próximo mês, a prévia aponta um avanço de 0,63%, sendo que a faixa mais provável (80% de confiança) vai de 0,31% a 0,96%.\n\n> Escopo geográfico: Curitiba - PR (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.13,
       "explained_sum_pp": 0.126928,
@@ -1429,12 +1471,12 @@
       "high_income_12m_pct": 1.9591,
       "gap_12m_pp": 0.1482,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.633319,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.30773,
+      "nowcast_upper_80_pct": 0.958908,
+      "nowcast_lower_95_pct": 0.200677,
+      "nowcast_upper_95_pct": 1.065961,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1443,7 +1485,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -1468,17 +1510,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP PR) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,63% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -1540,24 +1583,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.1395,
+        "extracted_value": 0.14,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.1395,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0005,
         "status": "verified"
       },
       {
-        "extracted_value": 0.1178,
+        "extracted_value": 0.12,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": 0.1178,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0022,
         "status": "verified"
       },
       {
-        "extracted_value": 0.7818,
+        "extracted_value": 0.63,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0,
+        "reference_value": 0.6333190730529966,
+        "abs_diff": 0.003319,
         "status": "verified"
       },
       {
@@ -1568,17 +1611,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.6692,
+        "extracted_value": 0.31,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0,
+        "reference_value": 0.3077300982768054,
+        "abs_diff": 0.00227,
         "status": "verified"
       },
       {
-        "extracted_value": 0.8944,
+        "extracted_value": 0.96,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0,
+        "reference_value": 0.9589080478291878,
+        "abs_diff": 0.001092,
         "status": "verified"
       }
     ]
@@ -1590,8 +1633,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "2301",
     "audience_layer": "citizen",
-    "title": "Inflação em Fortaleza avança em novembro puxada por Alimentação e bebidas",
-    "summary_md": "Em novembro de 2026, a inflação oficial em Fortaleza - CE registrou alta de 0,22%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que avançou 1,24%. Por outro lado, o grupo Habitação ajudou a aliviar o orçamento das famílias, apresentando recuo de 0,38% no período.\n\nO espalhamento dos aumentos de preços, medido pela difusão, atingiu 50,23%. No impacto sobre o orçamento das famílias, a variação mensal foi de 0,23% para a baixa renda, enquanto a alta renda registrou 0,20%.\n\nPara o próximo mês, a prévia aponta uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Fortaleza - CE (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de Fortaleza - CE em novembro de 2026",
+    "summary_md": "A inflação oficial em Fortaleza - CE registrou alta de 0,22% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que avançou 1,24%, enquanto o grupo Habitação ajudou a aliviar os preços com uma queda de 0,38%.\n\nO espalhamento da alta, medido pela difusão, ficou em 50,23%. No impacto sobre o orçamento, as famílias de baixa renda sentiram uma variação de 0,23%, comparada a alta de 0,20% registrada pelas famílias de alta renda.\n\nPara o próximo mês, a prévia aponta uma alta de 0,81%, sendo que a faixa mais provável (80% de confiança) vai de 0,58% a 1,04%.\n\n> Escopo geográfico: Fortaleza - CE (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.22,
       "explained_sum_pp": 0.216894,
@@ -1611,12 +1654,12 @@
       "high_income_12m_pct": 5.241,
       "gap_12m_pp": -0.0601,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.80816,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.578285,
+      "nowcast_upper_80_pct": 1.038035,
+      "nowcast_lower_95_pct": 0.309403,
+      "nowcast_upper_95_pct": 1.306916,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1625,7 +1668,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -1650,17 +1693,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP CE) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,81% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -1736,10 +1780,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.81,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8081595801802045,
+        "abs_diff": 0.00184,
         "status": "verified"
       },
       {
@@ -1750,17 +1794,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.58,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.5782846125300599,
+        "abs_diff": 0.001715,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.04,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.0380345478303492,
+        "abs_diff": 0.001965,
         "status": "verified"
       }
     ]
@@ -1772,8 +1816,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "5208707",
     "audience_layer": "citizen",
-    "title": "Inflação acelera em novembro de 2026 puxada por Alimentação e bebidas",
-    "summary_md": "A inflação oficial de Goiânia - GO fechou novembro de 2026 com alta de 0,97%, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 2,38%. Por outro lado, o grupo Saúde e cuidados pessoais ajudou a aliviar os preços com recuo de 0,71% no período.\n\nO espalhamento da alta medido pela difusão atingiu 53,1%, mostrando que o encarecimento se espalhou por vários produtos. No bolso dos consumidores, o impacto foi mais forte para a faixa de baixa renda, que registrou variação mensal de 1,08%, enquanto a alta renda teve avanço de 0,90%.\n\nPara o próximo mês, a prévia aponta uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Goiânia - GO (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Termômetro Real da Inflação: Novembro de 2026 em Goiânia - GO",
+    "summary_md": "A inflação oficial de Goiânia - GO registrou alta de 0,97% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 2,38%, enquanto o grupo Saúde e cuidados pessoais ajudou a aliviar os preços com uma queda de 0,71% no mês.\n\nO espalhamento da alta, medido pela difusão, atingiu 53,1% dos itens pesquisados. O impacto no bolso foi mais intenso para a faixa de baixa renda, que teve variação de 1,08%, do que para a alta renda, que marcou 0,90%.\n\nPara a prévia de dezembro de 2026, a projeção aponta alta de 0,81%, sendo que a faixa mais provável (80% de confiança) vai de 0,49% a 1,14%.\n\n> Escopo geográfico: Goiânia - GO (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.97,
       "explained_sum_pp": 0.973343,
@@ -1793,12 +1837,12 @@
       "high_income_12m_pct": 5.6282,
       "gap_12m_pp": 0.0539,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.812026,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.486198,
+      "nowcast_upper_80_pct": 1.137853,
+      "nowcast_lower_95_pct": 0.221367,
+      "nowcast_upper_95_pct": 1.402684,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1807,7 +1851,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -1832,17 +1876,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP GO) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,81% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -1891,9 +1936,9 @@
       },
       {
         "extracted_value": 0.71,
-        "matched_metric_key": "focus_median_pct",
-        "reference_value": 0.6973,
-        "abs_diff": 0.0127,
+        "matched_metric_key": "top_down_group_monthly_pct",
+        "reference_value": -0.71,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
@@ -1918,10 +1963,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.81,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8120255583928234,
+        "abs_diff": 0.002026,
         "status": "verified"
       },
       {
@@ -1932,17 +1977,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.49,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.4861976817710314,
+        "abs_diff": 0.003802,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.14,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.1378534350146154,
+        "abs_diff": 0.002147,
         "status": "verified"
       }
     ]
@@ -1955,7 +2000,7 @@
     "region_code": "3201",
     "audience_layer": "citizen",
     "title": "Inflação de novembro de 2026 na Grande Vitória - ES",
-    "summary_md": "A inflação oficial de novembro de 2026 na Grande Vitória - ES registrou alta de 0,34%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 2,04%. Em contrapartida, o grupo Habitação ajudou a aliviar os bolsos dos consumidores, registrando queda de 0,36% no período.\n\nO espalhamento da alta medido pela difusão ficou em 55,96%. O impacto nos preços foi sentido de forma diferente entre as famílias, com a baixa renda registrando variação mensal de 0,40%, enquanto a alta renda marcou 0,30% no mesmo período.\n\nPara a prévia do próximo mês, a projeção aponta alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Grande Vitória - ES (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "summary_md": "A inflação oficial de novembro de 2026 na Grande Vitória - ES registrou alta de 0,34%, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 2,04%. Em contrapartida, o grupo Habitação ajudou a aliviar os preços ao registrar queda de 0,36% no período.\n\nO espalhamento da alta medido pela difusão atingiu 55,96%, mostrando que o encarecimento se espalhou por diversos itens do consumo. No impacto sobre o bolso, as famílias de baixa renda sentiram uma alta mensal de 0,40%, enquanto o grupo de alta renda registrou variação de 0,30%.\n\nPara o próximo mês, a prévia aponta que o índice deve ficar em 0,81%, sendo que a faixa mais provável (80% de confiança) vai de 0,55% a 1,08%.\n\n> Escopo geográfico: Grande Vitória - ES (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.34,
       "explained_sum_pp": 0.338925,
@@ -1975,12 +2020,12 @@
       "high_income_12m_pct": 4.9244,
       "gap_12m_pp": 0.1351,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.814415,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.549114,
+      "nowcast_upper_80_pct": 1.079717,
+      "nowcast_lower_95_pct": 0.454708,
+      "nowcast_upper_95_pct": 1.174123,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -1989,7 +2034,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2014,17 +2059,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (âncora Brasil + ANP ES) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,81% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2100,10 +2146,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.81,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8144152126404175,
+        "abs_diff": 0.004415,
         "status": "verified"
       },
       {
@@ -2114,17 +2160,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.55,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.5491136865896169,
+        "abs_diff": 0.000886,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.08,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.079716738691218,
+        "abs_diff": 0.000283,
         "status": "verified"
       }
     ]
@@ -2137,7 +2183,7 @@
     "region_code": "4301",
     "audience_layer": "citizen",
     "title": "Inflação de novembro de 2026 em Porto Alegre - RS",
-    "summary_md": "A inflação oficial de Porto Alegre - RS fechou novembro de 2026 em 0,6%, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 2,11%. Em contrapartida, o grupo Transportes ajudou a aliviar o orçamento familiar, registrando queda de 0,55% no período.\n\nO espalhamento da alta medido pela difusão atingiu 51,68% dos itens pesquisados no mês. Ao analisar o impacto no bolso dos consumidores, a inflação da baixa renda ficou em 0,68%, enquanto a alta renda registrou 0,54%.\n\nPara a prévia do próximo mês, o ponto central estimado aponta para 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Porto Alegre - RS (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "summary_md": "A inflação oficial de Porto Alegre - RS fechou novembro de 2026 com alta de 0,6%, impulsionada principalmente pelo grupo Alimentação e bebidas, que registrou variação mensal de 2,11%. Por outro lado, o grupo Transportes ajudou a aliviar o orçamento das famílias, apresentando recuo de -0,55% no período.\n\nO espalhamento da alta medido pela difusão atingiu 51,68%, mostrando que o encarecimento se espalhou por vários setores. No impacto sobre o bolso dos consumidores, a inflação mensal da baixa renda ficou em 0,68%, superando a alta de 0,54% registrada para a alta renda.\n\nPara o próximo mês, a prévia aponta uma alta esperada de 0,76%, sendo que a faixa mais provável (80% de confiança) vai de 0,47% a 1,05%.\n\n> Escopo geográfico: Porto Alegre - RS (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.6,
       "explained_sum_pp": 0.599157,
@@ -2157,21 +2203,21 @@
       "high_income_12m_pct": 5.0166,
       "gap_12m_pp": 0.2429,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.761781,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.472124,
+      "nowcast_upper_80_pct": 1.051439,
+      "nowcast_lower_95_pct": 0.389107,
+      "nowcast_upper_95_pct": 1.134456,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
     },
     "fact_check_passed": true,
-    "revision_count": 1,
+    "revision_count": 2,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2196,17 +2242,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP RS) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,76% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2226,6 +2273,34 @@
       },
       {
         "step_order": 4,
+        "agent_id": "fact_checker",
+        "agent_label": "Agente Fact-Checker Determinístico",
+        "status": "revised",
+        "summary": "Auditou 10 números na versão Cidadão contra cited_metrics.",
+        "tools_used": [
+          "verify_bulletin_numbers (regex + numeric tolerance)"
+        ],
+        "highlights": [
+          "Cidadão: REPROVADO (10 números auditados, 3 sem lastro)"
+        ]
+      },
+      {
+        "step_order": 5,
+        "agent_id": "editorial_writer",
+        "agent_label": "Agente Redator Editorial",
+        "status": "revised",
+        "summary": "Revisou rascunho após feedback do Fact-Checker em modo 'gemini'.",
+        "tools_used": [
+          "writer_mode:gemini"
+        ],
+        "highlights": [
+          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
+          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
+          "Iteração de redação #2"
+        ]
+      },
+      {
+        "step_order": 6,
         "agent_id": "fact_checker",
         "agent_label": "Agente Fact-Checker Determinístico",
         "status": "completed",
@@ -2254,7 +2329,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.55,
+        "extracted_value": -0.55,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.55,
         "abs_diff": 0.0,
@@ -2282,10 +2357,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.76,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.7617813567803652,
+        "abs_diff": 0.001781,
         "status": "verified"
       },
       {
@@ -2296,17 +2371,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.47,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.47212406658537015,
+        "abs_diff": 0.002124,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.05,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.0514386469753603,
+        "abs_diff": 0.001439,
         "status": "verified"
       }
     ]
@@ -2318,8 +2393,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "2601",
     "audience_layer": "citizen",
-    "title": "Inflação de Recife em novembro de 2026",
-    "summary_md": "A inflação oficial em Recife registrou alta de 0,02% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 1,12%, enquanto os preços foram aliviados pelo recuo de 0,96% em Transportes.\n\nO espalhamento da alta ficou evidente com uma difusão de 50%. No recorte por faixa de consumo, o impacto no bolso da baixa renda foi de alta de 0,0583%, enquanto a alta renda registrou queda de 0,0169%.\n\nPara o próximo mês, a prévia aponta um avanço de 0,7818%, sendo que a faixa mais provável (80% de confiança) vai de 0,6692% a 0,8944%.\n\n> Escopo geográfico: Recife - PE (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de novembro de 2026 em Recife - PE",
+    "summary_md": "Em novembro de 2026, a inflação mensal oficial em Recife - PE registrou 0,02%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 1,12%, enquanto os Transportes ajudaram a aliviar os preços com uma queda de -0,96%.\n\nO espalhamento da alta, medido pela difusão, ficou em 50,0%. O impacto no bolso variou conforme a faixa de rendimento: as famílias de baixa renda sentiram uma alta de 0,05% no mês, ao passo que as de alta renda observaram uma variação de -0,02%.\n\nPara o próximo mês, a prévia aponta uma alta de 0,76%, sendo que a faixa mais provável (80% de confiança) vai de 0,45% a 1,07%.\n\n> Escopo geográfico: Recife - PE (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.02,
       "explained_sum_pp": 0.01465,
@@ -2339,12 +2414,12 @@
       "high_income_12m_pct": 5.0803,
       "gap_12m_pp": 0.0493,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.76017,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.451649,
+      "nowcast_upper_80_pct": 1.068692,
+      "nowcast_lower_95_pct": 0.30439,
+      "nowcast_upper_95_pct": 1.215951,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -2353,7 +2428,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2378,17 +2453,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP PE) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,76% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2436,10 +2512,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.96,
-        "matched_metric_key": "nowcast_upper_95_pct",
-        "reference_value": 0.9482,
-        "abs_diff": 0.0118,
+        "extracted_value": -0.96,
+        "matched_metric_key": "top_down_group_monthly_pct",
+        "reference_value": -0.96,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
@@ -2450,24 +2526,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.0583,
+        "extracted_value": 0.05,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.0583,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0083,
         "status": "verified"
       },
       {
-        "extracted_value": 0.0169,
+        "extracted_value": -0.02,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": -0.0169,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0031,
         "status": "verified"
       },
       {
-        "extracted_value": 0.7818,
+        "extracted_value": 0.76,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0,
+        "reference_value": 0.7601704375249667,
+        "abs_diff": 0.00017,
         "status": "verified"
       },
       {
@@ -2478,17 +2554,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.6692,
+        "extracted_value": 0.45,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0,
+        "reference_value": 0.4516488209395091,
+        "abs_diff": 0.001649,
         "status": "verified"
       },
       {
-        "extracted_value": 0.8944,
+        "extracted_value": 1.07,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0,
+        "reference_value": 1.0686920541104243,
+        "abs_diff": 0.001308,
         "status": "verified"
       }
     ]
@@ -2501,7 +2577,7 @@
     "region_code": "1200401",
     "audience_layer": "citizen",
     "title": "Inflação de novembro de 2026 em Rio Branco - AC",
-    "summary_md": "A inflação oficial de Rio Branco - AC fechou novembro de 2026 em 0,21%, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 2,89%. Por outro lado, o grupo Saúde e cuidados pessoais registrou queda de 1,42%, ajudando a aliviar os preços no período.\n\nO espalhamento da alta mediu uma difusão de 49,78%, indicando que os aumentos ficaram bem distribuídos. O impacto no bolso foi sentido de forma diferente entre as famílias: a baixa renda teve variação de 0,33%, enquanto a alta renda registrou 0,13%.\n\nPara o próximo mês, a prévia aponta uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: Rio Branco - AC (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "summary_md": "Em novembro de 2026, a inflação oficial de Rio Branco - AC registrou alta de 0,21%. O principal motor dessa alta foi o grupo Alimentação e bebidas, que subiu 2,89%. Em contrapartida, o grupo Saúde e cuidados pessoais ajudou a aliviar os preços com queda de 1,42% no período.\n\nO espalhamento da alta, medido pela difusão, ficou em 49,78%. Esse movimento pesou de forma diferente entre as famílias, com a inflação mensal da baixa renda alcançando 0,33%, enquanto a alta renda registrou variação de 0,13%.\n\nPara o próximo mês, a prévia aponta uma inflação de 0,79%, sendo que a faixa mais provável (80% de confiança) vai de 0,30% a 1,30%.\n\n> Escopo geográfico: Rio Branco - AC (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.21,
       "explained_sum_pp": 0.212031,
@@ -2521,12 +2597,12 @@
       "high_income_12m_pct": 4.0345,
       "gap_12m_pp": 0.3733,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.797239,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.295231,
+      "nowcast_upper_80_pct": 1.299247,
+      "nowcast_lower_95_pct": 0.149219,
+      "nowcast_upper_95_pct": 1.445258,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -2535,7 +2611,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2560,17 +2636,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (âncora Brasil + ANP AC) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,80% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2646,10 +2723,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.79,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.7972387800928458,
+        "abs_diff": 0.007239,
         "status": "verified"
       },
       {
@@ -2660,17 +2737,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.3,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.2952309586548275,
+        "abs_diff": 0.004769,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.3,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.299246601530864,
+        "abs_diff": 0.000753,
         "status": "verified"
       }
     ]
@@ -2682,8 +2759,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "3301",
     "audience_layer": "citizen",
-    "title": "Inflação de novembro de 2026 no Rio de Janeiro - RJ",
-    "summary_md": "A inflação oficial de novembro de 2026 na região registrou alta de 0,4%, puxada principalmente pelo grupo Alimentação e bebidas, que avançou 1,31%. Por outro lado, o grupo Vestuário ajudou a aliviar o orçamento das famílias, com variação negativa de -0,4% no período.\n\nO espalhamento da alta medido pela difusão atingiu 55,31% dos itens pesquisados. No impacto sobre o orçamento, a inflação da baixa renda foi de 0,4438%, superando a alta de 0,3627% observada para a alta renda.\n\nPara o próximo mês, a prévia aponta uma alta de 0,7818%, sendo que a faixa mais provável (80% de confiança) vai de 0,6692% a 0,8944%.\n\n> Escopo geográfico: Rio de Janeiro - RJ (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação no Rio de Janeiro sobe em novembro de 2026 puxada por alimentos",
+    "summary_md": "A inflação oficial de novembro de 2026 no Rio de Janeiro - RJ registrou alta de 0,4%. O principal grupo de pressão foi Alimentação e bebidas, que avançou 1,31%, enquanto o grupo Vestuário ajudou a aliviar os preços com variação de -0,4%.\n\nO espalhamento da alta medido pela difusão ficou em 55,31%. No impacto sobre o orçamento das famílias, a baixa renda teve variação de 0,44%, enquanto a alta renda registrou 0,36% no mês.\n\nPara a prévia do próximo mês, a projeção aponta alta de 0,79%, sendo que a faixa mais provável (80% de confiança) vai de 0,63% a 0,95%.\n\n> Escopo geográfico: Rio de Janeiro - RJ (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.4,
       "explained_sum_pp": 0.396779,
@@ -2703,12 +2780,12 @@
       "high_income_12m_pct": 5.088,
       "gap_12m_pp": 0.0365,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.790329,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.629302,
+      "nowcast_upper_80_pct": 0.951356,
+      "nowcast_lower_95_pct": 0.417378,
+      "nowcast_upper_95_pct": 1.16328,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -2717,7 +2794,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2742,17 +2819,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP RJ) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,79% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2814,24 +2892,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.4438,
+        "extracted_value": 0.44,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.4438,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0038,
         "status": "verified"
       },
       {
-        "extracted_value": 0.3627,
+        "extracted_value": 0.36,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": 0.3627,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0027,
         "status": "verified"
       },
       {
-        "extracted_value": 0.7818,
+        "extracted_value": 0.79,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0,
+        "reference_value": 0.7903289527589438,
+        "abs_diff": 0.000329,
         "status": "verified"
       },
       {
@@ -2842,17 +2920,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.6692,
+        "extracted_value": 0.63,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0,
+        "reference_value": 0.6293019594815888,
+        "abs_diff": 0.000698,
         "status": "verified"
       },
       {
-        "extracted_value": 0.8944,
+        "extracted_value": 0.95,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0,
+        "reference_value": 0.9513559460362987,
+        "abs_diff": 0.001356,
         "status": "verified"
       }
     ]
@@ -2864,8 +2942,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "2901",
     "audience_layer": "citizen",
-    "title": "Inflação de novembro de 2026 em Salvador",
-    "summary_md": "A inflação oficial em Salvador registrou alta de 0,8% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que avançou 2,99%, enquanto o grupo Transportes ajudou a aliviar o orçamento das famílias com queda de 0,61%.\n\nO espalhamento dos aumentos atingiu uma difusão de 52,97% dos itens pesquisados no mês. Com isso, o impacto no bolso foi sentido de forma diferente entre os consumidores: a baixa renda teve variação de 0,8748%, enquanto a alta renda registrou 0,7518%.\n\nPara o próximo mês, a prévia indica uma alta de 0,7818%, sendo que a faixa mais provável (80% de confiança) vai de 0,6692% a 0,8944%.\n\n> Escopo geográfico: Salvador - BA (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação em Salvador sobe 0,8% em novembro de 2026 impulsionada por Alimentação e bebidas",
+    "summary_md": "A inflação oficial em Salvador registrou alta de 0,8% em novembro de 2026. O principal motor dessa alta foi o grupo Alimentação e bebidas, que avançou 2,99%, enquanto o grupo Transportes ajudou a aliviar os preços ao registrar recuo de -0,61%.\n\nO índice de difusão ficou em 52,97%, mostrando como o encarecimento se espalhou pelos itens de consumo. No impacto entre diferentes orçamentos, a inflação da baixa renda marcou 0,87%, enquanto a alta renda registrou alta de 0,75%.\n\nPara o próximo mês, a prévia aponta que o índice deve ficar em 0,79%, sendo que a faixa mais provável (80% de confiança) vai de 0,52% a 1,06%.\n\n> Escopo geográfico: Salvador - BA (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.8,
       "explained_sum_pp": 0.803466,
@@ -2885,12 +2963,12 @@
       "high_income_12m_pct": 5.3861,
       "gap_12m_pp": 0.0335,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.792561,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.524448,
+      "nowcast_upper_80_pct": 1.060673,
+      "nowcast_lower_95_pct": 0.442723,
+      "nowcast_upper_95_pct": 1.142399,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -2899,7 +2977,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -2924,17 +3002,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP BA) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,79% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -2982,7 +3061,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.61,
+        "extracted_value": -0.61,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.61,
         "abs_diff": 0.0,
@@ -2996,24 +3075,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.8748,
+        "extracted_value": 0.87,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.8748,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0048,
         "status": "verified"
       },
       {
-        "extracted_value": 0.7518,
+        "extracted_value": 0.75,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": 0.7518,
-        "abs_diff": 0.0,
+        "abs_diff": 0.0018,
         "status": "verified"
       },
       {
-        "extracted_value": 0.7818,
+        "extracted_value": 0.79,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0,
+        "reference_value": 0.7925606205728027,
+        "abs_diff": 0.002561,
         "status": "verified"
       },
       {
@@ -3024,17 +3103,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.6692,
+        "extracted_value": 0.52,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0,
+        "reference_value": 0.5244482099711064,
+        "abs_diff": 0.004448,
         "status": "verified"
       },
       {
-        "extracted_value": 0.8944,
+        "extracted_value": 1.06,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0,
+        "reference_value": 1.060673031174499,
+        "abs_diff": 0.000673,
         "status": "verified"
       }
     ]
@@ -3046,8 +3125,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "2111300",
     "audience_layer": "citizen",
-    "title": "Inflação de São Luís em novembro de 2026",
-    "summary_md": "A inflação oficial de São Luís fechou novembro de 2026 em 0,46%, pressionada principalmente pelo grupo Alimentação e bebidas, que subiu 3,06%. Em contrapartida, o grupo Transportes ajudou a aliviar o orçamento das famílias, com recuo de 1,55% no período.\n\nO espalhamento da alta, medido pela difusão, atingiu 56,89% dos itens pesquisados no mês. Ao analisar o impacto no bolso por faixa de rendimento, a variação foi de 0,53% para a baixa renda, enquanto a alta renda registrou avanço de 0,40%.\n\nPara o próximo mês, a prévia aponta uma alta de 0,78%, sendo que a faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: São Luís - MA (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação de novembro de 2026 em São Luís",
+    "summary_md": "A inflação oficial em São Luís registrou alta de 0,46% em novembro de 2026. O principal motor da alta foi o grupo Alimentação e bebidas, que subiu 3,06%, enquanto o grupo Transportes ajudou a aliviar os preços com queda de 1,55%.\n\nO espalhamento da alta medido pela difusão atingiu 56,89%. No impacto por faixa de renda, as famílias de baixa renda sentiram uma variação mensal de 0,53%, comparada à alta de 0,40% observada para a alta renda.\n\nPara o próximo mês, a prévia aponta uma alta de 0,73%, sendo que a faixa mais provável (80% de confiança) vai de 0,33% a 1,12%.\n\n> Escopo geográfico: São Luís - MA (N6), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.46,
       "explained_sum_pp": 0.456581,
@@ -3067,21 +3146,21 @@
       "high_income_12m_pct": 5.4854,
       "gap_12m_pp": -0.003,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.727144,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.329696,
+      "nowcast_upper_80_pct": 1.124593,
+      "nowcast_lower_95_pct": 0.052779,
+      "nowcast_upper_95_pct": 1.40151,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
     },
     "fact_check_passed": true,
-    "revision_count": 1,
+    "revision_count": 2,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -3106,17 +3185,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (âncora Brasil + ANP MA) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,73% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -3136,6 +3216,34 @@
       },
       {
         "step_order": 4,
+        "agent_id": "fact_checker",
+        "agent_label": "Agente Fact-Checker Determinístico",
+        "status": "revised",
+        "summary": "Auditou 10 números na versão Cidadão contra cited_metrics.",
+        "tools_used": [
+          "verify_bulletin_numbers (regex + numeric tolerance)"
+        ],
+        "highlights": [
+          "Cidadão: REPROVADO (10 números auditados, 0 sem lastro)"
+        ]
+      },
+      {
+        "step_order": 5,
+        "agent_id": "editorial_writer",
+        "agent_label": "Agente Redator Editorial",
+        "status": "revised",
+        "summary": "Revisou rascunho após feedback do Fact-Checker em modo 'gemini'.",
+        "tools_used": [
+          "writer_mode:gemini"
+        ],
+        "highlights": [
+          "Camada Cidadão: tradução sem jargões técnicos ou códigos crus",
+          "Camada Técnica: conciliação contábil, R² estrutural e bandas conformes",
+          "Iteração de redação #2"
+        ]
+      },
+      {
+        "step_order": 6,
         "agent_id": "fact_checker",
         "agent_label": "Agente Fact-Checker Determinístico",
         "status": "completed",
@@ -3192,10 +3300,10 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.73,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.7271442519871095,
+        "abs_diff": 0.002856,
         "status": "verified"
       },
       {
@@ -3206,17 +3314,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.33,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.3296956988595805,
+        "abs_diff": 0.000304,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.12,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.1245928051146385,
+        "abs_diff": 0.004593,
         "status": "verified"
       }
     ]
@@ -3228,8 +3336,8 @@
     "as_of_date": "2026-12-16",
     "region_code": "3501",
     "audience_layer": "citizen",
-    "title": "Inflação de São Paulo sobe em novembro com pressão de Alimentação e bebidas",
-    "summary_md": "O custo de vida em São Paulo registrou alta de 0,22% em novembro de 2026. O principal motor da inflação no mês foi o grupo Alimentação e bebidas, que subiu 1,28%. Em contrapartida, o grupo Transportes ajudou a aliviar o orçamento das famílias, com recuo de 0,35% nos preços.\n\nO espalhamento da alta, medido pela difusão, atingiu 51,85% dos itens pesquisados. No impacto sobre o bolso por faixa de renda, a variação mensal foi de 0,23% para a baixa renda e de 0,21% para a alta renda.\n\nPara o próximo mês, a prévia indica uma alta de 0,78%. A faixa mais provável (80% de confiança) vai de 0,67% a 0,89%.\n\n> Escopo geográfico: São Paulo - SP (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
+    "title": "Inflação em São Paulo - SP em Nov/2026",
+    "summary_md": "A inflação oficial em São Paulo - SP registrou alta de 0,22% em novembro de 2026, impulsionada principalmente pelo grupo Alimentação e bebidas, que subiu 1,28%. Por outro lado, o grupo Transportes ajudou a aliviar os preços no período, com variação de -0,35%.\n\nO espalhamento da alta medido pela difusão ficou em 51,85%. No impacto mensal sobre as famílias, a baixa renda registrou variação de 0,2272%, enquanto a alta renda marcou 0,2087%.\n\nPara o próximo mês, a prévia indica uma alta de 0,801%, sendo que a faixa mais provável (80% de confiança) vai de 0,5629% a 1,0392%.\n\n> Escopo geográfico: São Paulo - SP (N7), uma das 16 áreas metropolitanas/capitais pesquisadas pelo IBGE — reflete preços e pesos locais, não a média nacional.",
     "cited_metrics": {
       "headline_pct": 0.22,
       "explained_sum_pp": 0.216473,
@@ -3249,12 +3357,12 @@
       "high_income_12m_pct": 4.9515,
       "gap_12m_pp": -0.1745,
       "structural_r2": 0.5201,
-      "nowcast_point_pct": 0.7818,
+      "nowcast_point_pct": 0.801047,
       "nowcast_top_group_pp": 0.345495,
-      "nowcast_lower_80_pct": 0.6692,
-      "nowcast_upper_80_pct": 0.8944,
-      "nowcast_lower_95_pct": 0.6154,
-      "nowcast_upper_95_pct": 0.9482,
+      "nowcast_lower_80_pct": 0.562897,
+      "nowcast_upper_80_pct": 1.039198,
+      "nowcast_lower_95_pct": 0.416978,
+      "nowcast_upper_95_pct": 1.185116,
       "focus_median_pct": 0.6973,
       "mintrace_rmse_pp": 0.1182,
       "mintrace_skill_vs_focus_pct": 3.94
@@ -3263,7 +3371,7 @@
     "revision_count": 1,
     "used_fallback": false,
     "writer_mode": "gemini",
-    "created_at_utc": "2026-12-18T20:48:32.165256+00:00",
+    "created_at_utc": "2026-12-18T21:04:40.889067+00:00",
     "agent_trace": [
       {
         "step_order": 1,
@@ -3288,17 +3396,18 @@
         "agent_id": "nowcast_economist",
         "agent_label": "Agente Economista de Nowcast",
         "status": "completed",
-        "summary": "Analisou projeção U-MIDAS + MinTrace para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
+        "summary": "Analisou Nowcast regional (IPCA-15 local + ANP SP) para 2026-12 (corte 2026-12-16) com bandas conformes e comparação Focus.",
         "tools_used": [
           "get_nowcast_summary (hierarchical_mintrace)",
           "mart_nowcast_runs",
           "mart_nowcast_group_forecasts",
-          "mart_nowcast_metrics"
+          "mart_nowcast_metrics",
+          "mart_nowcast_regional"
         ],
         "highlights": [
-          "Nowcast 2026-12: 0,78% vs. Focus 0,70%",
-          "Principal contribuição: Alimentação e bebidas (+0,35 p.p.)",
-          "RMSE out-of-time 0,118 p.p. (skill +3,94%)"
+          "Nowcast 2026-12: 0,80% vs. Focus BR 0,70%",
+          "Principal contribuição BR: Alimentação e bebidas (+0,35 p.p.)",
+          "RMSE out-of-time BR 0,118 p.p. (skill +3,94%)"
         ]
       },
       {
@@ -3346,7 +3455,7 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.35,
+        "extracted_value": -0.35,
         "matched_metric_key": "top_down_group_monthly_pct",
         "reference_value": -0.35,
         "abs_diff": 0.0,
@@ -3360,24 +3469,24 @@
         "status": "verified"
       },
       {
-        "extracted_value": 0.23,
+        "extracted_value": 0.2272,
         "matched_metric_key": "low_income_monthly_pct",
         "reference_value": 0.2272,
-        "abs_diff": 0.0028,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
-        "extracted_value": 0.21,
+        "extracted_value": 0.2087,
         "matched_metric_key": "high_income_monthly_pct",
         "reference_value": 0.2087,
-        "abs_diff": 0.0013,
+        "abs_diff": 0.0,
         "status": "verified"
       },
       {
-        "extracted_value": 0.78,
+        "extracted_value": 0.801,
         "matched_metric_key": "nowcast_point_pct",
-        "reference_value": 0.7818,
-        "abs_diff": 0.0018,
+        "reference_value": 0.8010473645174897,
+        "abs_diff": 4.7e-05,
         "status": "verified"
       },
       {
@@ -3388,17 +3497,17 @@
         "status": "allowed_constant"
       },
       {
-        "extracted_value": 0.67,
+        "extracted_value": 0.5629,
         "matched_metric_key": "nowcast_lower_80_pct",
-        "reference_value": 0.6692,
-        "abs_diff": 0.0008,
+        "reference_value": 0.5628968654757005,
+        "abs_diff": 3e-06,
         "status": "verified"
       },
       {
-        "extracted_value": 0.89,
+        "extracted_value": 1.0392,
         "matched_metric_key": "nowcast_upper_80_pct",
-        "reference_value": 0.8944,
-        "abs_diff": 0.0044,
+        "reference_value": 1.039197863559279,
+        "abs_diff": 2e-06,
         "status": "verified"
       }
     ]

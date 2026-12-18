@@ -240,21 +240,67 @@ def build_editorial_graph(
             metrics["mintrace_rmse_pp"] = float(mint_row.rmse_pp)
             metrics["mintrace_skill_vs_focus_pct"] = float(mint_row.skill_vs_focus_pct)
 
-        nowcast_facts = {
+        nowcast_facts: dict[str, Any] = {
             "target_ref_month": summary.target_ref_month,
             "as_of_date": summary.as_of_date,
             "is_live": summary.is_live,
             "top_group_name": top_group.group_name,
+            "national_nowcast_pct": float(summary.point_forecast_pct),
         }
+        trace_tools = [
+            "get_nowcast_summary (hierarchical_mintrace)",
+            "mart_nowcast_runs",
+            "mart_nowcast_group_forecasts",
+            "mart_nowcast_metrics",
+        ]
+        nowcast_label_note = "U-MIDAS + MinTrace Brasil"
+        active_point = float(summary.point_forecast_pct)
+
+        if state["region_code"] != "1" and db.table_exists("mart_nowcast_regional"):
+            reg_rows = db.fetch_all(
+                """
+                SELECT point_forecast_pct, lower_80_pct, upper_80_pct,
+                       lower_95_pct, upper_95_pct, has_ipca15, methodology_tier, uf_code
+                FROM mart_nowcast_regional
+                WHERE region_code = ? AND is_live = true
+                ORDER BY target_ref_month DESC
+                LIMIT 1
+                """,
+                [state["region_code"]],
+            )
+            reg_row = reg_rows[0] if reg_rows else None
+            if reg_row is not None and reg_row[0] is not None:
+                active_point = float(reg_row[0])
+                metrics["nowcast_point_pct"] = active_point
+                if reg_row[1] is not None:
+                    metrics["nowcast_lower_80_pct"] = float(reg_row[1])
+                if reg_row[2] is not None:
+                    metrics["nowcast_upper_80_pct"] = float(reg_row[2])
+                if reg_row[3] is not None:
+                    metrics["nowcast_lower_95_pct"] = float(reg_row[3])
+                if reg_row[4] is not None:
+                    metrics["nowcast_upper_95_pct"] = float(reg_row[4])
+                has_i15 = bool(reg_row[5])
+                uf_code = str(reg_row[7] or "BR")
+                nowcast_label_note = (
+                    f"Nowcast regional (IPCA-15 local + ANP {uf_code})"
+                    if has_i15
+                    else f"Nowcast regional (âncora Brasil + ANP {uf_code})"
+                )
+                nowcast_facts["regional_methodology"] = str(reg_row[6])
+                nowcast_facts["regional_has_ipca15"] = has_i15
+                nowcast_facts["uf_code"] = uf_code
+                trace_tools.append("mart_nowcast_regional")
+
         top_group_clean = _clean_ibge_label(top_group.group_name)
         trace = list(state.get("agent_trace", []))
         focus_note = (
-            f" vs. Focus {_fmt_ptbr(summary.focus_median_pct)}%"
+            f" vs. Focus BR {_fmt_ptbr(summary.focus_median_pct)}%"
             if summary.focus_median_pct is not None
             else ""
         )
         skill_note = (
-            f"RMSE out-of-time {_fmt_ptbr(mint_row.rmse_pp, digits=3)} p.p. "
+            f"RMSE out-of-time BR {_fmt_ptbr(mint_row.rmse_pp, digits=3)} p.p. "
             f"(skill {_fmt_ptbr(mint_row.skill_vs_focus_pct, signed=True)}%)"
             if mint_row is not None
             else "Avaliação out-of-time registrada"
@@ -266,19 +312,14 @@ def build_editorial_graph(
                 agent_label="Agente Economista de Nowcast",
                 status="completed",
                 summary=(
-                    f"Analisou projeção U-MIDAS + MinTrace para {summary.target_ref_month} "
+                    f"Analisou {nowcast_label_note} para {summary.target_ref_month} "
                     f"(corte {summary.as_of_date}) com bandas conformes e comparação Focus."
                 ),
-                tools_used=[
-                    "get_nowcast_summary (hierarchical_mintrace)",
-                    "mart_nowcast_runs",
-                    "mart_nowcast_group_forecasts",
-                    "mart_nowcast_metrics",
-                ],
+                tools_used=trace_tools,
                 highlights=[
                     f"Nowcast {summary.target_ref_month}: "
-                    f"{_fmt_ptbr(summary.point_forecast_pct)}%{focus_note}",
-                    f"Principal contribuição: {top_group_clean} "
+                    f"{_fmt_ptbr(active_point)}%{focus_note}",
+                    f"Principal contribuição BR: {top_group_clean} "
                     f"({_fmt_ptbr(top_group.reconciled_contrib_pp, signed=True)} p.p.)",
                     skill_note,
                 ],
