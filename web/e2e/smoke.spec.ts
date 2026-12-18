@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("smoke: DuckDB-WASM boots Citizen (dynamic weights, comparator, regional nowcast), Technical and Agent Assistant cleanly", async ({
+test("smoke: Citizen layer is jargon-free with InfoTips & 3 tabs, Assistant gives regional forecast, Technical layer intact", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -15,30 +15,67 @@ test("smoke: DuckDB-WASM boots Citizen (dynamic weights, comparator, regional no
 
   await page.goto("/");
 
-  // 1. Citizen Layer boots via DuckDB-WASM with live mini-verdict, official weights & comparator
-  await expect(page.getByText(/Veredito ao vivo/i)).toBeVisible();
-  await expect(page.getByText(/Pesos oficiais IBGE\/POF de Brasil/i)).toBeVisible();
+  // 1. Citizen Layer boots cleanly with plain Portuguese & ZERO leaked engineering jargon
+  await expect(page.getByText(/Resumo do seu bolso/i)).toBeVisible();
   await expect(page.getByText(/O veredito do seu bolso/i)).toBeVisible();
-  await expect(page.getByText(/Compare Brasil com outra cidade IBGE/i)).toBeVisible();
-  await expect(page.getByText(/Boletim Mensal Verificado por Agentes/i)).toBeVisible();
+  await expect(page.getByText(/Resumo do Mês/i).first()).toBeVisible();
+  await expect(page.getByText(/Números conferidos no IBGE/i)).toBeVisible();
+  await expect(page.getByText(/Como verificamos estes dados/i)).toBeVisible();
 
-  // Switching to São Paulo updates official weights pills (no stale 29% tag) & regional IPCA-15 nowcast
+  // Verify jargon is absent from visible Citizen surface
+  await expect(page.getByText(/DuckDB-WASM/i)).toHaveCount(0);
+  await expect(page.getByText(/LangGraph/i)).toHaveCount(0);
+  await expect(page.getByText(/MinTrace/i)).toHaveCount(0);
+  await expect(page.getByText(/U-MIDAS/i)).toHaveCount(0);
+  await expect(page.getByText(/POF até ~3 SM/i)).toHaveCount(0);
+
+  // Switching to São Paulo updates dynamic official weights pills & friendly regional preview badge
   await page.getByLabel(/Selecionar cidade ou região IBGE/i).selectOption("3501");
-  await expect(page.getByText(/Pesos oficiais IBGE\/POF de São Paulo/i)).toBeVisible();
   await expect(page.getByText(/Alimentação 23%/i)).toBeVisible();
   await expect(page.getByText(/Alimentação 29%/i)).toHaveCount(0);
-  await expect(page.getByText(/IPCA-15 local \+ ANP SP/i)).toBeVisible();
+  await expect(page.getByText(/Com prévia local de preços/i)).toBeVisible();
 
+  // 2. InfoTip (?) popover opens on click and closes on Escape
+  const firstTip = page.getByRole("button", { name: /Explicar:/i }).first();
+  await firstTip.click();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // 3. Decluttered 3-tab "Explorar mais" section
+  await expect(page.getByRole("heading", { name: /Explorar mais/i })).toBeVisible();
+  await expect(page.getByText(/Simulador "E se\.\.\.\?" no seu bolso/i)).toBeVisible();
+
+  await page.getByRole("tab", { name: /Comparar cidades/i }).click();
+  await expect(page.getByText(/Compare São Paulo - SP com outra cidade/i)).toBeVisible();
+
+  await page.getByRole("tab", { name: /Evolução no tempo/i }).click();
   const canvases = page.locator("canvas");
   await expect(canvases.first()).toBeVisible();
-  const canvasCount = await canvases.count();
-  expect(canvasCount).toBeGreaterThanOrEqual(2);
+  expect(await canvases.count()).toBeGreaterThanOrEqual(2);
   const firstBox = await canvases.first().boundingBox();
   expect(firstBox).not.toBeNull();
   expect(firstBox!.width).toBeGreaterThan(100);
   expect(firstBox!.height).toBeGreaterThan(100);
 
-  // 2. Lazy-load Technical Layer, inspect national DM/Winkler + 16-area Regional Nowcast table
+  // 4. Citizen Assistant Drawer answers with São Paulo regional forecast & plain language
+  await page.getByRole("button", { name: /Pergunte aos Dados/i }).click();
+  await expect(page.getByText(/Pergunte ao Termômetro/i)).toBeVisible();
+  await expect(page.getByText(/Respostas diretas com dados oficiais do IBGE/i)).toBeVisible();
+  await page.getByRole("button", { name: /Qual a previsão de inflação para o próximo mês\?/i }).click();
+  await expect(page.getByText(/Ver fontes consultadas/i)).toBeVisible();
+  const drawerText = await page.getByRole("dialog", { name: /Assistente Pergunte aos Dados/i }).innerText();
+  expect(drawerText).toContain("São Paulo - SP");
+  expect(drawerText).toContain("0,80%");
+  expect(drawerText).not.toContain("*ragged-edge*");
+  expect(drawerText).not.toContain("U-MIDAS");
+  expect(drawerText).not.toContain("RMSE");
+
+  await page.getByRole("button", { name: /Limpar conversa/i }).click();
+  await expect(page.getByText(/Ver fontes consultadas/i)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // 5. Technical Layer preserves full engineering depth + DM/Winkler + 16-area Regional Nowcast + InfoTips
   await page.getByRole("tab", { name: /Técnico · Portfólio/i }).click();
   await expect(page.getByText(/Leaderboard Out-of-Time \(Expansivo\)/i)).toBeVisible();
   const leaderboardTable = page.getByRole("table").first();
@@ -55,17 +92,7 @@ test("smoke: DuckDB-WASM boots Citizen (dynamic weights, comparator, regional no
   await page.getByRole("button", { name: /U-MIDAS Ridge \(Direto\)/i }).click();
   await expect(page.locator("select").last()).toHaveValue("umidas_ridge");
 
-  // 3. Lazy-load contextual Agent Assistant Drawer, run SQL tool call & test clear chat
-  await page.getByRole("button", { name: /Pergunte aos Dados/i }).click();
-  await expect(page.getByText(/Pergunte ao Termômetro/i)).toBeVisible();
-  await page.getByRole("button", { name: /Qual a previsão de inflação para o próximo mês\?/i }).click();
-  await expect(page.getByText(/tool\(s\) executada\(s\) no DuckDB-WASM/i)).toBeVisible();
-
-  await page.getByRole("button", { name: /Limpar conversa/i }).click();
-  await expect(page.getByText(/tool\(s\) executada\(s\) no DuckDB-WASM/i)).toHaveCount(0);
-  await page.keyboard.press("Escape");
-
-  // 4. Mobile viewport sanity check on Technical Layer cards
+  // 6. Mobile viewport sanity check on Technical Layer cards
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.getByText(/Nowcasting Regional \(16 Áreas IBGE\)/i)).toBeVisible();
   await expect(page.getByText(/Leaderboard Out-of-Time \(Expansivo\)/i)).toBeVisible();

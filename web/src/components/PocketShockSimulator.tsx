@@ -1,5 +1,6 @@
 import { Flame } from "lucide-react";
 import { fmtBrl, fmtBrlSigned, fmtPp } from "../lib/format";
+import { InfoTip } from "./InfoTip";
 
 export interface ShockChannelItem {
   key: string;
@@ -35,6 +36,7 @@ interface PocketShockSimulatorProps {
   setFoodShock: (v: number) => void;
   setRentShock: (v: number) => void;
   shockImpact: ShockImpactSummary;
+  embedded?: boolean;
 }
 
 export function PocketShockSimulator({
@@ -50,11 +52,17 @@ export function PocketShockSimulator({
   setFoodShock,
   setRentShock,
   shockImpact,
+  embedded = false,
 }: PocketShockSimulatorProps) {
+  const Container = embedded ? "div" : "section";
   return (
-    <section
-      id="sec-simulador"
-      className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6"
+    <Container
+      id={embedded ? undefined : "sec-simulador"}
+      className={
+        embedded
+          ? ""
+          : "scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6"
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -63,11 +71,15 @@ export function PocketShockSimulator({
             <h3 className="font-editorial text-lg font-semibold text-stone-900">
               Simulador &quot;E se...?&quot; no seu bolso
             </h3>
+            <InfoTip title="O que entra nesta simulação?" align="left">
+              Mostra o efeito direto do reajuste no seu orçamento conforme o peso de cada conta na
+              sua cidade e perfil. Não inclui efeitos indiretos em cascata, como frete encarecendo
+              outros produtos.
+            </InfoTip>
           </div>
           <p className="mt-0.5 text-xs text-stone-500">
-            Teste cenários prontos em 1 clique ou ajuste os choques abaixo sobre os pesos reais de{" "}
-            {regionName} no seu perfil ({activeProfileLabel}). Simulação de efeito direto (1ª
-            ordem): não inclui repasses indiretos em frete ou cadeia produtiva.
+            Teste cenários prontos ou deslize as barras para ver quanto cada alta pesa diretamente
+            no orçamento de {fmtBrl(budgetBrl, 0)} em {regionName} ({activeProfileLabel}).
           </p>
         </div>
 
@@ -175,6 +187,6 @@ export function PocketShockSimulator({
           </div>
         </div>
       </div>
-    </section>
+    </Container>
   );
 }

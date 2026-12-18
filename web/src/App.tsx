@@ -1,4 +1,4 @@
-import { AlertCircle, Bot, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { CitizenLayer, type CitizenComputedState } from "./components/CitizenLayer";
 import type { TechnicalSubTab } from "./components/TechnicalLayer";
@@ -52,7 +52,7 @@ export default function App() {
 
   const [citizenComputed, setCitizenComputed] = useState<CitizenComputedState>({
     profileLabel:
-      HOUSEHOLD_PROFILES.find((p) => p.id === urlState.profileId)?.label ?? "Baixa Renda",
+      HOUSEHOLD_PROFILES.find((p) => p.id === urlState.profileId)?.shortLabel ?? "Baixa Renda",
     activeWeights: urlState.customWeights ?? HOUSEHOLD_PROFILES[0].weights!,
     personalStats: null,
     latestOfficialWeights: {},
@@ -182,7 +182,9 @@ export default function App() {
                 Termômetro Real da Inflação
               </h1>
               <p className="hidden text-[11px] text-stone-500 sm:block">
-                Custo de vida personalizado &amp; nowcasting com dados oficiais IBGE, BCB e ANP
+                {urlState.layer === "citizen"
+                  ? "Veja quanto a inflação pesou no seu bolso com dados oficiais do IBGE"
+                  : "Econometria, Lakehouse & Nowcasting com dados oficiais IBGE, BCB e ANP"}
               </p>
             </div>
           </div>
@@ -237,48 +239,24 @@ export default function App() {
       {/* Editorial Hero (Citizen Layer) */}
       {urlState.layer === "citizen" && (
         <section className="border-b border-stone-200/80 bg-[#0B3B3A] text-white">
-          <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-            <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-8">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-teal-100 uppercase">
-                  <span>Dados Oficiais IBGE · Banco Central · ANP</span>
-                  {manifest && (
-                    <span className="text-amber-200">
-                      · Atualizado até {formatMonthMedium(manifest.latest_ipca_month)}
-                    </span>
-                  )}
-                </div>
-                <h2 className="mt-3 font-editorial text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">
-                  O IPCA oficial mede a média do país.
-                  <br className="hidden sm:inline" /> Qual foi a inflação do{" "}
-                  <span className="text-amber-300">seu bolso</span>?
-                </h2>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-teal-100/85 sm:text-base">
-                  Cada família sente os preços de um jeito diferente. Escolha sua cidade, seu
-                  perfil de consumo e veja em reais quanto o custo de vida realmente subiu — com
-                  análise auditada por agentes.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs lg:col-span-4">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
-                  <Bot className="h-4 w-4" /> O que você encontra aqui
-                </div>
-                <ul className="mt-2.5 space-y-1.5 text-xs text-teal-50/90">
-                  <li>• Sua inflação real traduzida em R$/mês e poder de compra</li>
-                  <li>• Simulador rápido de alta na gasolina, luz, mercado e aluguel</li>
-                  <li>
-                    • Prévia do próximo mês ({formatMonthMedium(manifest?.live_nowcast_month)}) e
-                    assistente interativo
-                  </li>
-                </ul>
+          <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-5">
+            <div className="max-w-3xl">
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-teal-100 uppercase">
+                <span>Dados oficiais do IBGE</span>
                 {manifest && (
-                  <div className="mt-3 border-t border-white/15 pt-2.5 text-[11px] text-teal-100/75">
-                    Prévia calibrada em {formatDatePtBr(manifest.as_of_date)} · Execução local via
-                    DuckDB-WASM
-                  </div>
+                  <span className="text-amber-200">
+                    · Atualizado até {formatMonthMedium(manifest.latest_ipca_month)}
+                  </span>
                 )}
               </div>
+              <h2 className="mt-2.5 font-editorial text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
+                O IPCA oficial mede a média do país. Qual foi a inflação do{" "}
+                <span className="text-amber-300">seu bolso</span>?
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-teal-100/85">
+                Escolha sua cidade, seu perfil de gastos e veja em reais quanto o custo de vida
+                realmente mudou.
+              </p>
             </div>
           </div>
         </section>
@@ -298,11 +276,10 @@ export default function App() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-white p-14 text-stone-600 shadow-xs">
             <Loader2 className="mb-3 h-7 w-7 animate-spin text-[#0F5C58]" />
             <div className="font-editorial text-base font-semibold text-stone-900">
-              Preparando os dados oficiais no seu navegador...
+              Carregando os dados oficiais do IBGE...
             </div>
             <div className="mt-1 text-xs text-stone-500">
-              Carregando tabelas Parquet ({manifest?.total_size_mb.toFixed(2) ?? "1.61"} MB) via
-              DuckDB-WASM
+              Preparando séries históricas para as 16 regiões brasileiras.
             </div>
           </div>
         ) : urlState.layer === "citizen" ? (
@@ -361,27 +338,53 @@ export default function App() {
       {/* Footer */}
       <footer className="mt-12 border-t border-stone-200 bg-white py-6 text-xs text-stone-500">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#0F5C58]" />
-            <span>
-              Arquitetura Lakehouse Local: Delta Lake · Dagster · Pandera · Nixtla MinTrace ·
-              Conformal · LangGraph Fact-Checked · DuckDB-WASM
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span>Fontes: IBGE/SIDRA (7060, 7063), BCB SGS/Focus, ANP.</span>
-            <button
-              type="button"
-              onClick={() => {
-                setTechSubTab("architecture");
-                setLayer("technical");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              className="font-semibold text-[#0F5C58] hover:underline"
-            >
-              Arquitetura &amp; MCP →
-            </button>
-          </div>
+          {urlState.layer === "citizen" ? (
+            <>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#0F5C58]" />
+                <span>
+                  Dados públicos oficiais do IBGE, Banco Central e ANP
+                  {manifest ? ` · Prévia atualizada em ${formatDatePtBr(manifest.as_of_date)}` : ""}
+                  .
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTechSubTab("architecture");
+                  setLayer("technical");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="font-semibold text-[#0F5C58] hover:underline"
+              >
+                Quer ver a metodologia e engenharia? →
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#0F5C58]" />
+                <span>
+                  Arquitetura Lakehouse Local: Delta Lake · Dagster · Pandera · Nixtla MinTrace ·
+                  Conformal · LangGraph Fact-Checked · DuckDB-WASM
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span>Fontes: IBGE/SIDRA (7060, 7062, 7063), BCB SGS/Focus, ANP.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTechSubTab("architecture");
+                    setLayer("technical");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="font-semibold text-[#0F5C58] hover:underline"
+                >
+                  Arquitetura &amp; MCP →
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </footer>
 

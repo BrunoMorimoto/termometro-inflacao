@@ -157,17 +157,89 @@ describe("routeAndAnswerQuestion (DuckDB-WASM Agent Router)", () => {
     expect(res.answerMd).toContain("+0,20%");
   });
 
-  it("computes first-order counterfactual BRL shock accurately", async () => {
-    const res = await routeAndAnswerQuestion(
+  it("computes direct counterfactual BRL shock accurately for citizen and technical audiences", async () => {
+    const citizenRes = await routeAndAnswerQuestion(
       "E se a gasolina subir 15% e a luz subir 12%?",
-      makeContext()
+      makeContext(),
+      "citizen"
     );
-    expect(res.toolCalls).toHaveLength(1);
-    expect(res.toolCalls[0].toolName).toBe("simulate_pocket_shock_tool");
-    expect(res.answerMd).toContain("1ª ordem");
-    expect(res.answerMd).toContain("Combustíveis e gás");
-    expect(res.answerMd).toContain("Energia elétrica");
+    expect(citizenRes.toolCalls).toHaveLength(1);
+    expect(citizenRes.toolCalls[0].toolName).toBe("simulate_pocket_shock_tool");
+    expect(citizenRes.answerMd).toContain("impacto direto");
+    expect(citizenRes.answerMd).not.toContain("1ª ordem");
+    expect(citizenRes.answerMd).toContain("Combustíveis e gás");
+    expect(citizenRes.answerMd).toContain("Energia elétrica");
+
+    const techRes = await routeAndAnswerQuestion(
+      "E se a gasolina subir 15% e a luz subir 12%?",
+      makeContext(),
+      "technical"
+    );
+    expect(techRes.answerMd).toContain("1ª ordem");
     expect(mockQueryRows).not.toHaveBeenCalled();
+  });
+
+  it("uses regional forecast for selected city in plain Portuguese for citizen and model metrics for technical", async () => {
+    const mockNowcastQueries = () => {
+      mockQueryRows
+        .mockResolvedValueOnce([
+          {
+            target_ref_month: "2026-12",
+            as_of_date: "2026-12-16",
+            point_forecast_pct: 0.78,
+            lower_80_pct: 0.67,
+            upper_80_pct: 0.89,
+            lower_95_pct: 0.6,
+            upper_95_pct: 0.96,
+            focus_median_pct: 0.7,
+          },
+        ])
+        .mockResolvedValueOnce([
+          { group_name: "1.Alimentação e bebidas", reconciled_contrib_pp: 0.35, implied_monthly_pct: 1.6 },
+        ])
+        .mockResolvedValueOnce([
+          { model_name: "hierarchical_mintrace", rmse_pp: 0.118, skill_vs_focus_pct: 3.94, coverage_80_pct: 81.0 },
+        ])
+        .mockResolvedValueOnce([
+          {
+            target_ref_month: "2026-12",
+            region_code: "3501",
+            region_name: "São Paulo - SP",
+            uf_code: "SP",
+            has_ipca15: true,
+            methodology_tier: "regional_ipca15_anp",
+            point_forecast_pct: 0.8,
+            lower_80_pct: 0.56,
+            upper_80_pct: 1.04,
+            lower_95_pct: 0.44,
+            upper_95_pct: 1.16,
+          },
+        ]);
+    };
+
+    mockNowcastQueries();
+    const citizenRes = await routeAndAnswerQuestion(
+      "Qual a previsão de inflação para o próximo mês?",
+      makeContext(),
+      "citizen"
+    );
+    expect(citizenRes.answerMd).toContain("São Paulo - SP");
+    expect(citizenRes.answerMd).toContain("0,80%");
+    expect(citizenRes.answerMd).not.toContain("U-MIDAS");
+    expect(citizenRes.answerMd).not.toContain("MinTrace");
+    expect(citizenRes.answerMd).not.toContain("RMSE");
+    expect(citizenRes.answerMd).not.toContain("ragged-edge");
+
+    mockNowcastQueries();
+    const techRes = await routeAndAnswerQuestion(
+      "Qual a previsão de inflação para o próximo mês?",
+      makeContext(),
+      "technical"
+    );
+    expect(techRes.answerMd).toContain("São Paulo - SP");
+    expect(techRes.answerMd).toContain("0,80%");
+    expect(techRes.answerMd).toContain("MinTrace");
+    expect(techRes.answerMd).toContain("RMSE");
   });
 
   it("explains personal inflation using pocket summary + regional decomposition", async () => {
@@ -191,9 +263,14 @@ describe("routeAndAnswerQuestion (DuckDB-WASM Agent Router)", () => {
   });
 
   it("returns explicit honest fallback for out-of-scope open questions", async () => {
-    const res = await routeAndAnswerQuestion("Qual é a capital da França?", makeContext());
-    expect(res.toolCalls).toHaveLength(0);
-    expect(res.answerMd).toContain("modo gratuito local");
-    expect(res.answerMd).toContain("LLM BYOK");
+    const citizenRes = await routeAndAnswerQuestion("Qual é a capital da França?", makeContext(), "citizen");
+    expect(citizenRes.toolCalls).toHaveLength(0);
+    expect(citizenRes.answerMd).toContain("modo gratuito");
+    expect(citizenRes.answerMd).toContain("chave do Gemini");
+    expect(citizenRes.answerMd).not.toContain("LLM BYOK");
+
+    const techRes = await routeAndAnswerQuestion("Qual é a capital da França?", makeContext(), "technical");
+    expect(techRes.answerMd).toContain("modo gratuito local");
+    expect(techRes.answerMd).toContain("LLM BYOK");
   });
 });

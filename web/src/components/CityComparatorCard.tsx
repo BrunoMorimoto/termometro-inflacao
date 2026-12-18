@@ -28,6 +28,7 @@ interface CityComparatorCardProps {
   primaryBudgetImpactBrl: number;
   primaryNowcastPct: number | null;
   onSelectRegion: (regionCode: string) => void;
+  embedded?: boolean;
 }
 
 function compoundPct(rates: number[]): number {
@@ -48,6 +49,7 @@ export function CityComparatorCard({
   primaryBudgetImpactBrl,
   primaryNowcastPct,
   onSelectRegion,
+  embedded = false,
 }: CityComparatorCardProps) {
   const defaultCompare =
     region.region_code === "1" ? "3501" : region.region_code === "3501" ? "3301" : "3501";
@@ -146,15 +148,21 @@ export function CityComparatorCard({
 
   const compareOptions = regions.filter((r) => r.region_code !== region.region_code);
 
+  const Container = embedded ? "div" : "section";
+
   return (
-    <section
-      id="sec-comparador"
-      className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6"
+    <Container
+      id={embedded ? undefined : "sec-comparador"}
+      className={
+        embedded
+          ? ""
+          : "scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6"
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-editorial text-lg font-semibold text-stone-900">
-            Compare {region.region_name} com outra cidade IBGE
+            Compare {region.region_name} com outra cidade
           </h3>
           <p className="mt-0.5 text-xs text-stone-500">
             Mesma cesta ({profileLabel}), orçamento de {horizonMonths} meses lado a lado.
@@ -252,6 +260,6 @@ export function CityComparatorCard({
           </p>
         </div>
       </div>
-    </section>
+    </Container>
   );
 }

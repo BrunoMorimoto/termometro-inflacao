@@ -95,6 +95,20 @@ interface NowcastMetricQueryRow extends Record<string, unknown> {
   coverage_80_pct: number | null;
 }
 
+interface RegionalNowcastQueryRow extends Record<string, unknown> {
+  target_ref_month: string;
+  region_code: string;
+  region_name: string;
+  uf_code: string;
+  has_ipca15: boolean;
+  methodology_tier: string;
+  point_forecast_pct: number;
+  lower_80_pct: number | null;
+  upper_80_pct: number | null;
+  lower_95_pct: number | null;
+  upper_95_pct: number | null;
+}
+
 interface IncomeGapQueryRow extends Record<string, unknown> {
   ref_month: string;
   low_income_12m_pct: number | null;
@@ -176,13 +190,15 @@ export async function runTopRegionalItemsTool(
   };
 }
 
-export async function runNowcastTool(): Promise<{
+export async function runNowcastTool(region?: RegionRow): Promise<{
   call: ExecutedToolCall;
   run: NowcastQueryRow | null;
+  regionalRun: RegionalNowcastQueryRow | null;
   groups: NowcastGroupQueryRow[];
   metric: NowcastMetricQueryRow | null;
 }> {
-  const [runs, groups, metrics] = await Promise.all([
+  const shouldFetchRegional = Boolean(region && !region.is_headline_brazil);
+  const [runs, groups, metrics, regionalRows] = await Promise.all([
     queryRows<NowcastQueryRow>(
       `SELECT target_ref_month, as_of_date, point_forecast_pct,
               lower_80_pct, upper_80_pct, lower_95_pct, upper_95_pct, focus_median_pct
@@ -205,23 +221,48 @@ export async function runNowcastTool(): Promise<{
        WHERE model_name = 'hierarchical_mintrace'
        LIMIT 1`
     ),
+    shouldFetchRegional
+      ? queryRows<RegionalNowcastQueryRow>(
+          `SELECT target_ref_month, region_code, region_name, uf_code, has_ipca15,
+                  methodology_tier, point_forecast_pct, lower_80_pct, upper_80_pct,
+                  lower_95_pct, upper_95_pct
+           FROM mart_nowcast_regional
+           WHERE region_code = ? AND is_live = true
+           ORDER BY target_ref_month DESC
+           LIMIT 1`,
+          [region!.region_code]
+        )
+      : Promise.resolve([]),
   ]);
 
   const run = runs[0] ?? null;
   const metric = metrics[0] ?? null;
+  const regionalRun = regionalRows[0] ?? null;
 
   return {
     run,
+    regionalRun,
     groups,
     metric,
     call: {
       toolName: "get_nowcast_summary_tool",
-      sourceTable: "mart_nowcast_runs + mart_nowcast_group_forecasts",
-      parameters: { model_name: "hierarchical_mintrace" },
-      summary: `Consultou a prévia ${formatMonthMedium(run?.target_ref_month)} com bandas conformes e contribuições por grupo.`,
+      sourceTable: regionalRun
+        ? "mart_nowcast_regional + mart_nowcast_runs"
+        : "mart_nowcast_runs + mart_nowcast_group_forecasts",
+      parameters: regionalRun
+        ? { region_code: region!.region_code, model_name: "hierarchical_mintrace" }
+        : { model_name: "hierarchical_mintrace" },
+      summary: regionalRun
+        ? `Consultou a prévia regional de ${regionalRun.region_name} (${formatMonthMedium(regionalRun.target_ref_month)}) e a referência Brasil/Focus.`
+        : `Consultou a prévia ${formatMonthMedium(run?.target_ref_month)} com bandas conformes e contribuições por grupo.`,
       dataPreview: {
-        target_month: run?.target_ref_month,
-        point_pct: run ? Number(run.point_forecast_pct.toFixed(2)) : null,
+        region: regionalRun ? regionalRun.region_name : "Brasil",
+        target_month: regionalRun?.target_ref_month ?? run?.target_ref_month,
+        point_pct: regionalRun
+          ? Number(regionalRun.point_forecast_pct.toFixed(2))
+          : run
+            ? Number(run.point_forecast_pct.toFixed(2))
+            : null,
         focus_pct: run?.focus_median_pct ? Number(run.focus_median_pct.toFixed(2)) : null,
         skill_vs_focus_pct: metric ? Number(metric.skill_vs_focus_pct.toFixed(2)) : null,
       },
@@ -598,10 +639,12 @@ function extractShockFromText(text: string): { fuel: number; energy: number; foo
 
 export async function routeAndAnswerQuestion(
   question: string,
-  ctx: AgentContextSnapshot
+  ctx: AgentContextSnapshot,
+  audience: "citizen" | "technical" = "citizen"
 ): Promise<AgentQueryReply> {
   const q = stripAccents(question);
   const ps = ctx.personalStats;
+  const isCitizen = audience === "citizen";
 
   // 1. Multi-region comparison
   const matchedRegions = findMatchedRegions(question, ctx.regions);
@@ -666,7 +709,9 @@ export async function routeAndAnswerQuestion(
         monthly_budget_brl: ctx.budgetBrl,
         ...parsedShock,
       },
-      summary: `Simulou choque direto (1ª ordem) sobre os pesos de ${ctx.region.region_name} ajustados ao perfil ${ctx.profileLabel}.`,
+      summary: isCitizen
+        ? `Simulou o impacto direto sobre os pesos de ${ctx.region.region_name} no perfil ${ctx.profileLabel}.`
+        : `Simulou choque direto (1ª ordem) sobre os pesos de ${ctx.region.region_name} ajustados ao perfil ${ctx.profileLabel}.`,
       dataPreview: {
         total_monthly_brl: Number(sim.totalMonthlyBrl.toFixed(2)),
         total_annual_brl: Number(sim.totalAnnualBrl.toFixed(2)),
@@ -683,7 +728,9 @@ export async function routeAndAnswerQuestion(
       mode: "duckdb_wasm_tools",
       toolCalls: [call],
       answerMd:
-        `Simulando o impacto direto (1ª ordem) para o seu orçamento de **${fmtBrl(ctx.budgetBrl, 0)}/mês** em **${ctx.region.region_name}** (${ctx.profileLabel}):\n\n` +
+        (isCitizen
+          ? `Simulando o impacto direto no seu orçamento de **${fmtBrl(ctx.budgetBrl, 0)}/mês** em **${ctx.region.region_name}** (${ctx.profileLabel}):\n\n`
+          : `Simulando o impacto direto (1ª ordem) para o seu orçamento de **${fmtBrl(ctx.budgetBrl, 0)}/mês** em **${ctx.region.region_name}** (${ctx.profileLabel}):\n\n`) +
         `${lines}\n\n` +
         `**Impacto total estimado:** **${fmtBrlSigned(sim.totalMonthlyBrl, 2)} por mês** (cerca de **${fmtBrlSigned(sim.totalAnnualBrl, 0)} em 12 meses**, ou **${fmtPp(sim.totalPp)}** na sua inflação mensal).`,
     };
@@ -726,42 +773,82 @@ export async function routeAndAnswerQuestion(
 
   // 5. Next month forecast / nowcast
   if (/proximo|previs|nowcast|esperar|futuro|focus|tendencia/.test(q)) {
-    const nc = await runNowcastTool();
-    if (!nc.run) {
+    const nc = await runNowcastTool(ctx.region);
+    const activeForecast = nc.regionalRun ?? nc.run;
+    if (!activeForecast) {
       return {
         mode: "duckdb_wasm_tools",
         toolCalls: [nc.call],
-        answerMd: "Ainda não há projeção de nowcast disponível nesta base.",
+        answerMd: isCitizen
+          ? "Ainda não há uma estimativa disponível para o próximo mês."
+          : "Ainda não há projeção de nowcast disponível nesta base.",
       };
     }
-    const lowBrl =
-      nc.run.lower_80_pct !== null ? (ctx.budgetBrl * nc.run.lower_80_pct) / 100 : null;
-    const highBrl =
-      nc.run.upper_80_pct !== null ? (ctx.budgetBrl * nc.run.upper_80_pct) / 100 : null;
+
+    const regionLabel = nc.regionalRun ? nc.regionalRun.region_name : "Brasil";
+    const isRegional = Boolean(nc.regionalRun);
+    const pointPct = activeForecast.point_forecast_pct;
+    const low80 = activeForecast.lower_80_pct;
+    const high80 = activeForecast.upper_80_pct;
+    const focusPct = nc.run?.focus_median_pct ?? null;
+
+    const lowBrl = low80 !== null ? (ctx.budgetBrl * low80) / 100 : null;
+    const highBrl = high80 !== null ? (ctx.budgetBrl * high80) / 100 : null;
     const groupList = nc.groups
       .slice(0, 3)
       .map(
         (g) =>
-          `- **${cleanIbgeName(g.group_name)}**: contribuição estimada de **${fmtPp(g.reconciled_contrib_pp)}**`
+          `- **${cleanIbgeName(g.group_name)}**: pressão estimada de **${fmtPp(g.reconciled_contrib_pp)}**`
       )
       .join("\n");
+
+    if (isCitizen) {
+      const sourceNote = nc.regionalRun
+        ? nc.regionalRun.has_ipca15
+          ? `com base na prévia local de preços e combustíveis em ${nc.regionalRun.uf_code}`
+          : `com base na tendência nacional e nos preços de combustíveis em ${nc.regionalRun.uf_code}`
+        : "para a média do Brasil";
+
+      return {
+        mode: "duckdb_wasm_tools",
+        toolCalls: [nc.call],
+        answerMd:
+          `Para **${formatMonthLong(activeForecast.target_ref_month)}**, nossa estimativa para **${regionLabel}** (${sourceNote}) aponta alta de **${fmtPct(pointPct)}**` +
+          (focusPct !== null
+            ? ` — comparada a **${fmtPct(focusPct)}** na expectativa média do mercado para o Brasil (Boletim Focus).`
+            : ".") +
+          `\n\n- **Faixa mais provável (8 em cada 10 meses):** entre **${fmtPct(low80)}** e **${fmtPct(high80)}**` +
+          (lowBrl !== null && highBrl !== null
+            ? ` (cerca de **${fmtBrl(lowBrl, 0)} a ${fmtBrl(highBrl, 0)}** a mais no seu orçamento de ${fmtBrl(ctx.budgetBrl, 0)}).`
+            : ".") +
+          (nc.groups.length > 0
+            ? `\n\n**O que deve mais pressionar os preços no país:**\n${groupList}`
+            : ""),
+      };
+    }
+
+    const modelDesc = isRegional
+      ? nc.regionalRun!.has_ipca15
+        ? `spread regional ancorado no MinTrace Brasil + IPCA-15 *ragged-edge* e ANP ${nc.regionalRun!.uf_code}`
+        : `spread regional ancorado no MinTrace Brasil + combustíveis ANP ${nc.regionalRun!.uf_code}`
+      : "modelo hierárquico U-MIDAS + MinTrace com IPCA-15 *ragged-edge*";
 
     return {
       mode: "duckdb_wasm_tools",
       toolCalls: [nc.call],
       answerMd:
-        `Para **${formatMonthLong(nc.run.target_ref_month)}** (nível Brasil, modelo hierárquico U-MIDAS + MinTrace com IPCA-15 *ragged-edge*), nossa prévia aponta alta de **${fmtPct(nc.run.point_forecast_pct)}**` +
-        (nc.run.focus_median_pct !== null
-          ? ` — frente a **${fmtPct(nc.run.focus_median_pct)}** da mediana do mercado (Boletim Focus).`
+        `Para **${formatMonthLong(activeForecast.target_ref_month)}** (${regionLabel}, ${modelDesc}), nossa prévia aponta alta de **${fmtPct(pointPct)}**` +
+        (focusPct !== null
+          ? ` — frente a **${fmtPct(focusPct)}** da mediana do mercado (Boletim Focus Brasil).`
           : ".") +
-        `\n\n- **Faixa provável de 80% (Conformal):** entre **${fmtPct(nc.run.lower_80_pct)}** e **${fmtPct(nc.run.upper_80_pct)}**` +
+        `\n\n- **Faixa provável de 80% (Conformal):** entre **${fmtPct(low80)}** e **${fmtPct(high80)}**` +
         (lowBrl !== null && highBrl !== null
           ? ` (equivalente a **${fmtBrl(lowBrl, 0)} a ${fmtBrl(highBrl, 0)}** de pressão adicional no seu orçamento de ${fmtBrl(ctx.budgetBrl, 0)}).`
           : ".") +
         (nc.metric
-          ? `\n- **Desempenho histórico:** erro médio RMSE de **${nc.metric.rmse_pp.toFixed(3).replace(".", ",")} p.p.** (**${fmtPct(nc.metric.skill_vs_focus_pct, 2, true)}** sobre o Focus em backtest out-of-time).`
+          ? `\n- **Desempenho histórico nacional:** erro médio RMSE de **${nc.metric.rmse_pp.toFixed(3).replace(".", ",")} p.p.** (**${fmtPct(nc.metric.skill_vs_focus_pct, 2, true)}** sobre o Focus em backtest out-of-time).`
           : "") +
-        `\n\n**Principais vetores esperados:**\n${groupList}`,
+        `\n\n**Principais vetores esperados (Brasil):**\n${groupList}`,
     };
   }
 
@@ -779,13 +866,13 @@ export async function routeAndAnswerQuestion(
         `Em **${ctx.region.region_name}**` +
         (gap
           ? ` (acumulado em 12 meses até ${formatMonthMedium(gap.ref_month)}):\n\n` +
-            `- **Famílias de baixa renda (POF):** **${fmtPct(gap.low_income_12m_pct)}**\n` +
-            `- **Famílias de alta renda (POF):** **${fmtPct(gap.high_income_12m_pct)}**\n` +
+            `- **${isCitizen ? "Famílias de baixa renda" : "Famílias de baixa renda (INPC/POF)"}:** **${fmtPct(gap.low_income_12m_pct)}**\n` +
+            `- **${isCitizen ? "Famílias de alta renda" : "Famílias de alta renda (>5 SM derivado)"}:** **${fmtPct(gap.high_income_12m_pct)}**\n` +
             `- **IPCA oficial da área:** **${fmtPct(gap.ipca_12m_pct)}**\n` +
             `- **Diferença entre extremos:** **${fmtPp(gap.gap_12m_pp)}** (a cesta de menor renda pesa mais comida em casa, aluguel e energia).`
           : ":") +
         (diff && approxTen !== null
-          ? `\n\n**Espalhamento nas prateleiras:** **${fmtPct(diff.diffusion_pct, 1)}** dos ${diff.total_subitems} subitens pesquisados subiram no mês (${diff.positive_subitems} itens — cerca de **${approxTen} em cada 10** produtos).`
+          ? `\n\n**Espalhamento nas prateleiras:** **${fmtPct(diff.diffusion_pct, 1)}** dos ${diff.total_subitems} ${isCitizen ? "itens pesquisados" : "subitens pesquisados"} subiram no mês (${diff.positive_subitems} itens — cerca de **${approxTen} em cada 10** produtos).`
           : ""),
     };
   }
@@ -796,7 +883,9 @@ export async function routeAndAnswerQuestion(
       return {
         mode: "duckdb_wasm_tools",
         toolCalls: [],
-        answerMd: "Aguardando cálculo da sua cesta personalizada em DuckDB-WASM...",
+        answerMd: isCitizen
+          ? "Aguardando o cálculo da sua cesta personalizada..."
+          : "Aguardando cálculo da sua cesta personalizada em DuckDB-WASM...",
       };
     }
 
@@ -825,26 +914,35 @@ export async function routeAndAnswerQuestion(
   return {
     mode: "duckdb_wasm_tools",
     toolCalls: [],
-    answerMd:
-      `No **modo gratuito local**, eu respondo perguntas estruturadas executando consultas SQL determinísticas no DuckDB-WASM para:\n\n` +
-      `- **Sua cesta e salário:** *"Por que minha inflação deu diferente do IPCA?"*\n` +
-      `- **Produtos na cidade:** *"Quais produtos mais subiram em ${ctx.region.region_name}?"*\n` +
-      `- **Comparação entre cidades:** *"Compare São Paulo com Rio de Janeiro"*\n` +
-      `- **Sazonalidade:** *"Por que educação sobe tanto em fevereiro?"*\n` +
-      `- **Prévia e desigualdade:** *"Qual a previsão para o próximo mês?"* ou *"Compare baixa renda vs. alta renda"*\n` +
-      `- **Simulação:** *"E se a gasolina subir 15% e a luz subir 12%?"*\n\n` +
-      `Para perguntas totalmente abertas fora desses domínios, clique na **engrenagem acima** e ative o modo **LLM BYOK** com sua chave Gemini.`,
+    answerMd: isCitizen
+      ? `No **modo gratuito**, consigo responder diretamente sobre:\n\n` +
+        `- **Sua cesta e salário:** *"Por que minha inflação deu diferente do IPCA?"*\n` +
+        `- **Produtos na cidade:** *"Quais produtos mais subiram em ${ctx.region.region_name}?"*\n` +
+        `- **Comparação entre cidades:** *"Compare São Paulo com Rio de Janeiro"*\n` +
+        `- **Sazonalidade:** *"Por que educação sobe tanto em fevereiro?"*\n` +
+        `- **Prévia e renda:** *"Qual a previsão para o próximo mês?"* ou *"Compare baixa renda vs. alta renda"*\n` +
+        `- **Simulação:** *"E se a gasolina subir 15% e a luz subir 12%?"*\n\n` +
+        `Para perguntas livres fora desses temas, clique na **engrenagem acima** e conecte sua própria chave do Gemini.`
+      : `No **modo gratuito local**, eu respondo perguntas estruturadas executando consultas SQL determinísticas no DuckDB-WASM para:\n\n` +
+        `- **Sua cesta e salário:** *"Por que minha inflação deu diferente do IPCA?"*\n` +
+        `- **Produtos na cidade:** *"Quais produtos mais subiram em ${ctx.region.region_name}?"*\n` +
+        `- **Comparação entre cidades:** *"Compare São Paulo com Rio de Janeiro"*\n` +
+        `- **Sazonalidade:** *"Por que educação sobe tanto em fevereiro?"*\n` +
+        `- **Prévia e desigualdade:** *"Qual a previsão para o próximo mês?"* ou *"Compare baixa renda vs. alta renda"*\n` +
+        `- **Simulação:** *"E se a gasolina subir 15% e a luz subir 12%?"*\n\n` +
+        `Para perguntas totalmente abertas fora desses domínios, clique na **engrenagem acima** e ative o modo **LLM BYOK** com sua chave Gemini.`,
   };
 }
 
 export async function askGeminiByok(
   question: string,
   apiKey: string,
-  ctx: AgentContextSnapshot
+  ctx: AgentContextSnapshot,
+  audience: "citizen" | "technical" = "citizen"
 ): Promise<AgentQueryReply> {
   const [itemsRes, ncRes, ineqRes] = await Promise.all([
     runTopRegionalItemsTool(ctx.region),
-    runNowcastTool(),
+    runNowcastTool(ctx.region),
     runIncomeInequalityTool(ctx.region),
   ]);
   const personalCall = buildPersonalToolCall(ctx);
@@ -864,6 +962,7 @@ export async function askGeminiByok(
       monthly_pct: Number(i.monthly_pct.toFixed(2)),
       weight_pct: Number(i.weight_pct.toFixed(2)),
     })),
+    nowcast_regional: ncRes.regionalRun,
     nowcast_brazil: ncRes.run,
     nowcast_top_groups: ncRes.groups.map((g) => ({
       group: cleanIbgeName(g.group_name),
@@ -874,11 +973,16 @@ export async function askGeminiByok(
   };
 
   const systemInstruction =
-    "Você é o assistente econômico do Termômetro Real da Inflação (pt-BR). " +
-    "Responda de forma clara, direta e didática para um cidadão brasileiro usando " +
-    "EXCLUSIVAMENTE os números verificados no JSON fornecido pelo DuckDB-WASM. " +
-    "Nunca invente percentuais, nunca use prefixos numéricos de grupos IBGE (ex: '1.') " +
-    "e explicite sempre se os dados são da cidade/RM escolhida ou da média Brasil.";
+    audience === "citizen"
+      ? "Você é o assistente econômico do Termômetro Real da Inflação (pt-BR). " +
+        "Responda em português simples e direto para um cidadão comum, sem jargões técnicos " +
+        "(evite U-MIDAS, MinTrace, Conformal, RMSE, out-of-time, ragged-edge). " +
+        "Use EXCLUSIVAMENTE os números verificados no JSON fornecido, nunca invente percentuais, " +
+        "nunca use prefixos numéricos de grupos IBGE (ex: '1.') e priorize sempre a previsão " +
+        "regional da cidade (nowcast_regional) quando disponível."
+      : "Você é o assistente econômico técnico do Termômetro Real da Inflação (pt-BR). " +
+        "Responda de forma clara e precisa usando EXCLUSIVAMENTE os números verificados no JSON fornecido. " +
+        "Nunca invente percentuais e explicite sempre se os dados são da cidade/RM escolhida ou da média Brasil.";
 
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",

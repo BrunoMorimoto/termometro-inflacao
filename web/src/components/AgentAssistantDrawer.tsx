@@ -36,17 +36,25 @@ interface AgentAssistantDrawerProps {
   initialPrompt?: string | null;
 }
 
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) =>
-    part.startsWith("**") && part.endsWith("**") ? (
-      <strong key={idx} className="font-semibold text-stone-900">
-        {part.slice(2, -2)}
-      </strong>
-    ) : (
-      <span key={idx}>{part}</span>
-    )
-  );
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-stone-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-stone-700">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 function SimpleMessageMd({ markdown }: { markdown: string }) {
@@ -59,11 +67,11 @@ function SimpleMessageMd({ markdown }: { markdown: string }) {
           return (
             <div key={idx} className="flex gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0F5C58]" />
-              <span>{renderInlineBold(line.slice(2))}</span>
+              <span>{renderInlineMarkdown(line.slice(2))}</span>
             </div>
           );
         }
-        return <p key={idx}>{renderInlineBold(line)}</p>;
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
       })}
     </div>
   );
@@ -127,8 +135,8 @@ export function AgentAssistantDrawer({
 
     try {
       const reply = geminiKey.trim()
-        ? await askGeminiByok(text, geminiKey, context)
-        : await routeAndAnswerQuestion(text, context);
+        ? await askGeminiByok(text, geminiKey, context, activeLayer)
+        : await routeAndAnswerQuestion(text, context, activeLayer);
 
       const assistantId = `a-${Date.now()}`;
       setMessages((prev) => [
@@ -149,7 +157,7 @@ export function AgentAssistantDrawer({
           role: "assistant",
           contentMd: `Não foi possível concluir a consulta: ${
             err instanceof Error ? err.message : String(err)
-          }. Você pode desativar a chave BYOK na engrenagem para continuar usando o agente local gratuito.`,
+          }. Você pode limpar a chave na engrenagem acima para continuar usando o assistente gratuito.`,
         },
       ]);
     } finally {
@@ -180,9 +188,13 @@ export function AgentAssistantDrawer({
                 Pergunte ao Termômetro
               </h2>
               <p className="text-[11px] text-teal-100/80">
-                {geminiKey.trim()
-                  ? "Modo LLM BYOK (Gemini Flash + DuckDB-WASM)"
-                  : "Agente com Tool Calling Local (100% gratuito no navegador)"}
+                {activeLayer === "citizen"
+                  ? geminiKey.trim()
+                    ? "Conectado ao Gemini com dados oficiais"
+                    : "Respostas diretas com dados oficiais do IBGE"
+                  : geminiKey.trim()
+                    ? "Modo Gemini BYOK + DuckDB-WASM"
+                    : "Agente SQL local (DuckDB-WASM)"}
               </p>
             </div>
           </div>
@@ -205,7 +217,8 @@ export function AgentAssistantDrawer({
             <button
               type="button"
               onClick={() => setShowSettings((s) => !s)}
-              title="Configurar modo LLM opcional (BYOK)"
+              title="Usar minha chave do Gemini (opcional)"
+              aria-label="Usar minha chave do Gemini (opcional)"
               className="rounded-lg p-2 text-teal-100 transition hover:bg-white/10 hover:text-white"
             >
               <Settings2 className="h-4 w-4" />
@@ -226,7 +239,7 @@ export function AgentAssistantDrawer({
           <div className="flex items-center gap-1.5">
             <Database className="h-3.5 w-3.5 text-[#0F5C58]" />
             <span>
-              Contexto vivo: <strong>{context.region.region_name}</strong> ·{" "}
+              Perfil ativo: <strong>{context.region.region_name}</strong> ·{" "}
               <strong>{context.profileLabel}</strong> ({fmtBrl(context.budgetBrl, 0)}/mês ·{" "}
               {context.horizonMonths}m)
             </span>
@@ -237,12 +250,12 @@ export function AgentAssistantDrawer({
         {showSettings && (
           <div className="border-b border-amber-200 bg-amber-50/90 px-5 py-3 text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-amber-950">
-              <KeyRound className="h-3.5 w-3.5" /> Modo LLM Aberto (Opcional — BYOK)
+              <KeyRound className="h-3.5 w-3.5" /> Usar minha chave do Gemini (opcional)
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-amber-900/90">
-              Por padrão o agente usa ferramentas SQL determinísticas no DuckDB-WASM sem custo e sem
-              chave. Se quiser fazer perguntas totalmente abertas via Gemini Flash, cole sua chave
-              abaixo (fica apenas na memória desta aba e é apagada ao atualizar):
+              Por padrão, o assistente já responde gratuitamente usando os dados oficiais carregados
+              aqui. Se quiser fazer perguntas totalmente abertas via Gemini, cole sua chave abaixo
+              (ela fica apenas nesta aba e some ao atualizar):
             </p>
             <div className="mt-2 flex gap-2">
               <input
@@ -274,8 +287,8 @@ export function AgentAssistantDrawer({
                   <Bot className="h-4 w-4" /> Como posso ajudar hoje?
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-stone-600">
-                  Eu consulto diretamente as tabelas oficiais carregadas no navegador (IBGE, BCB e
-                  ANP) para explicar o resultado da sua cesta e simular choques no orçamento.
+                  Consulto os dados oficiais do IBGE, Banco Central e ANP para explicar a sua
+                  inflação, comparar cidades e simular aumentos no seu orçamento.
                 </p>
               </div>
 
@@ -325,7 +338,9 @@ export function AgentAssistantDrawer({
                             className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0F5C58] hover:underline"
                           >
                             <Wrench className="h-3 w-3" />
-                            {msg.toolCalls.length} tool(s) executada(s) no DuckDB-WASM
+                            {activeLayer === "citizen"
+                              ? `Ver fontes consultadas (${msg.toolCalls.length})`
+                              : `${msg.toolCalls.length} tool(s) executada(s) no DuckDB-WASM`}
                             {expandedToolsId === msg.id ? (
                               <ChevronUp className="h-3 w-3" />
                             ) : (
@@ -361,7 +376,9 @@ export function AgentAssistantDrawer({
           {busy && (
             <div className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs text-stone-600">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#0F5C58]" />
-              Consultando DuckDB-WASM...
+              {activeLayer === "citizen"
+                ? "Consultando dados oficiais..."
+                : "Consultando DuckDB-WASM..."}
             </div>
           )}
         </div>

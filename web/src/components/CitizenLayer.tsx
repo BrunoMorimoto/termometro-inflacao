@@ -8,7 +8,9 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Flame,
   ImageDown,
+  LineChart,
   Link2,
   Lock,
   MapPin,
@@ -47,6 +49,7 @@ import {
 } from "../lib/profiles";
 import { CityComparatorCard } from "./CityComparatorCard";
 import { EChartBox, type EditorialChartOption } from "./EChartBox";
+import { InfoTip } from "./InfoTip";
 import { MultiAgentBulletin } from "./MultiAgentBulletin";
 import { PocketShockSimulator } from "./PocketShockSimulator";
 
@@ -197,6 +200,7 @@ export function CitizenLayer({
 
   const [showCustomSliders, setShowCustomSliders] = useState<boolean>(Boolean(customWeights));
   const [evolutionMode, setEvolutionMode] = useState<"base1000" | "monthly">("base1000");
+  const [exploreTab, setExploreTab] = useState<"simulator" | "comparator" | "charts">("simulator");
   const [budgetText, setBudgetText] = useState<string>(() => formatBrlInput(budgetBrl));
   const [pinnedGroups, setPinnedGroups] = useState<Set<string>>(() => new Set());
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -375,7 +379,7 @@ export function CitizenLayer({
       profileId === "official_ipca");
 
   const isOfficialDynamic = !customWeights && preset.weights === null;
-  const activeProfileLabel = customWeights ? "Cesta Personalizada" : preset.label;
+  const activeProfileLabel = customWeights ? "Cesta Personalizada" : preset.shortLabel;
 
   // Core personal inflation math + R$/month driver breakdown
   const personalStats = useMemo(() => {
@@ -798,7 +802,7 @@ export function CitizenLayer({
   if (loading && factRows.length === 0) {
     return (
       <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-        Calculando sua cesta real em DuckDB-WASM para {region.region_name}...
+        Calculando o custo de vida em {region.region_name}...
       </div>
     );
   }
@@ -1223,36 +1227,44 @@ export function CitizenLayer({
                 </div>
               )}
             </div>
-            <p className="mt-2 text-[11px] text-stone-500">
+            <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-stone-500">
               {usingOfficialCityStratum ? (
-                <>
-                  <strong>Pesos oficiais IBGE/POF de {region.region_name}</strong> (ref.{" "}
-                  {formatMonthMedium(cityStratumWeights?.refMonth)}): Baixa Renda usa{" "}
-                  <strong>INPC (1–5 SM)</strong>, Média Oficial usa <strong>IPCA (1–40 SM)</strong>{" "}
-                  e Alta Renda usa o estrato <strong>&gt;5 SM derivado</strong> (ajustáveis acima).
-                </>
+                <span>
+                  Usando os pesos oficiais de consumo do IBGE para{" "}
+                  <strong className="text-stone-700">{region.region_name}</strong> (ref.{" "}
+                  {formatMonthMedium(cityStratumWeights?.refMonth)}).
+                </span>
               ) : (
-                <>
-                  Perfis <em>Baixa Renda</em>, <em>Alta Renda</em> e <em>Média Oficial</em> usam
-                  pesos oficiais IBGE (INPC/IPCA) de {region.region_name}; demais perfis de estilo
-                  de vida são estilizados e ajustáveis nos controles acima.
-                </>
+                <span>
+                  Perfis <em>Baixa Renda</em>, <em>Alta Renda</em> e <em>Média Oficial</em> usam os
+                  pesos oficiais do IBGE de {region.region_name}; os demais são ajustáveis acima.
+                </span>
               )}
+              <InfoTip title="Como são definidos esses pesos?" align="left">
+                O IBGE mede como cada faixa de renda divide o orçamento (pesquisa POF):{" "}
+                <strong>Baixa Renda</strong> usa a cesta do INPC (famílias de 1 a 5 salários
+                mínimos), <strong>Média Oficial</strong> usa o IPCA (1 a 40 salários mínimos) e{" "}
+                <strong>Alta Renda</strong> reflete famílias acima de 5 salários mínimos.
+              </InfoTip>
             </p>
           </div>
         </div>
 
         {/* Above-the-fold Live Mini-Verdict + Quick Anchors */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0B3B3A] px-4 py-3 text-white">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
             <span className="font-semibold text-teal-100/90">
-              Veredito ao vivo ({horizonMonths}m · {region.region_name}):
+              Resumo do seu bolso ({horizonMonths}m · {region.region_name}):
             </span>
             <span className="font-editorial text-lg font-semibold text-white tabular-nums">
               {fmtPct(personalStats.cumPersonal)}
             </span>
-            <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-amber-200 tabular-nums">
-              {fmtPp(personalStats.deltaRegionalPp)} vs. oficial
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-amber-200 tabular-nums">
+              <span>{fmtPp(personalStats.deltaRegionalPp)} vs. média da cidade</span>
+              <InfoTip tone="dark" title="O que é ponto percentual (p.p.)?">
+                Ponto percentual (p.p.) é a diferença direta entre duas taxas. Exemplo: se sua
+                inflação foi 5% e a média da cidade foi 4%, a diferença é +1,00 p.p.
+              </InfoTip>
             </span>
             <span className="font-semibold text-amber-300 tabular-nums">
               {fmtBrlSigned(personalStats.budgetImpactBrl, 0)}/mês no orçamento
@@ -1261,11 +1273,9 @@ export function CitizenLayer({
 
           <nav aria-label="Navegação rápida" className="flex flex-wrap items-center gap-1.5 text-[11px]">
             {[
-              ["#sec-veredito", "Veredito"],
-              ["#sec-comparador", "Comparar"],
-              ["#sec-boletim", "Boletim"],
-              ["#sec-graficos", "Gráficos"],
-              ["#sec-simulador", "Simulador"],
+              ["#sec-veredito", "Resultado"],
+              ["#sec-boletim", "Resumo do mês"],
+              ["#sec-explorar", "Simular e comparar"],
             ].map(([href, label]) => (
               <a
                 key={href}
@@ -1302,10 +1312,10 @@ export function CitizenLayer({
         </div>
 
         {/* Verdict Hero Card */}
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
+        <div className="rounded-2xl border border-stone-200 bg-white shadow-xs">
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left: Main Inflation Score */}
-            <div className="flex flex-col justify-between border-b border-stone-200 bg-gradient-to-br from-[#0B3B3A] to-[#0F5C58] p-6 text-white lg:col-span-5 lg:border-r lg:border-b-0">
+            <div className="flex flex-col justify-between rounded-t-2xl border-b border-stone-200 bg-gradient-to-br from-[#0B3B3A] to-[#0F5C58] p-6 text-white lg:col-span-5 lg:rounded-l-2xl lg:rounded-tr-none lg:border-r lg:border-b-0">
               <div>
                 <div className="text-xs font-semibold tracking-wider text-teal-100/80 uppercase">
                   Inflação da sua cesta · {activeProfileLabel}
@@ -1326,9 +1336,15 @@ export function CitizenLayer({
                     ) : (
                       <TrendingDown className="h-3.5 w-3.5" />
                     )}
-                    {Math.abs(personalStats.deltaRegionalPp) < 0.05
-                      ? `Na média de ${region.region_name}`
-                      : `${fmtPp(personalStats.deltaRegionalPp)} vs. IPCA de ${region.region_name}`}
+                    <span>
+                      {Math.abs(personalStats.deltaRegionalPp) < 0.05
+                        ? `Na média de ${region.region_name}`
+                        : `${fmtPp(personalStats.deltaRegionalPp)} vs. IPCA de ${region.region_name}`}
+                    </span>
+                    <InfoTip tone="dark" title="O que é ponto percentual (p.p.)?" align="left">
+                      Ponto percentual (p.p.) é a diferença direta entre duas taxas de inflação. Se
+                      a sua deu 5,0% e a média oficial deu 4,0%, a diferença é +1,00 p.p.
+                    </InfoTip>
                   </span>
                 </div>
               </div>
@@ -1337,7 +1353,14 @@ export function CitizenLayer({
                 {region.is_headline_brazil ? (
                   <>
                     <div>
-                      <div className="text-teal-100/70">IPCA Oficial Brasil</div>
+                      <div className="inline-flex items-center gap-1 text-teal-100/70">
+                        <span>IPCA Oficial Brasil</span>
+                        <InfoTip tone="dark" title="O que é o IPCA?" align="left">
+                          IPCA é o índice oficial de inflação do Brasil, calculado todo mês pelo
+                          IBGE com base nos preços de 9 grupos de consumo nas principais regiões do
+                          país.
+                        </InfoTip>
+                      </div>
                       <div className="mt-0.5 text-lg font-bold tabular-nums">
                         {fmtPct(personalStats.cumBrazil)}
                       </div>
@@ -1352,7 +1375,13 @@ export function CitizenLayer({
                 ) : (
                   <>
                     <div>
-                      <div className="text-teal-100/70">IPCA {region.region_name}</div>
+                      <div className="inline-flex items-center gap-1 text-teal-100/70">
+                        <span>IPCA {region.region_name}</span>
+                        <InfoTip tone="dark" title="O que é o IPCA?" align="left">
+                          IPCA é o índice oficial de inflação do Brasil, calculado todo mês pelo
+                          IBGE com base nos preços de 9 grupos de consumo.
+                        </InfoTip>
+                      </div>
                       <div className="mt-0.5 text-lg font-bold tabular-nums">
                         {fmtPct(personalStats.cumRegional)}
                       </div>
@@ -1554,9 +1583,16 @@ export function CitizenLayer({
           {/* Shelf Diffusion Thermometer */}
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-editorial text-base font-semibold text-stone-900">
-                Termômetro das Prateleiras ({region.region_name})
-              </h3>
+              <div className="flex items-center gap-1.5">
+                <h3 className="font-editorial text-base font-semibold text-stone-900">
+                  Termômetro das Prateleiras ({region.region_name})
+                </h3>
+                <InfoTip title="Como ler este termômetro?">
+                  Mostra quantos produtos, entre todos os pesquisados pelo IBGE na sua região,
+                  ficaram mais caros no último mês. Quanto mais blocos acesos, mais espalhada está a
+                  alta de preços.
+                </InfoTip>
+              </div>
               <span className="text-xs font-medium text-stone-500">
                 {formatMonthMedium(latestDiffusion?.ref_month)}
               </span>
@@ -1577,7 +1613,8 @@ export function CitizenLayer({
                 <p className="mt-3 text-sm leading-relaxed text-stone-700">
                   Cerca de <strong className="text-stone-900">{shelfBlocksFilled} em cada 10</strong>{" "}
                   itens pesquisados pelo IBGE em {region.region_name} subiram de preço no último mês
-                  ({latestDiffusion.positive_subitems} de {latestDiffusion.total_subitems} subitens, ou{" "}
+                  ({latestDiffusion.positive_subitems} de {latestDiffusion.total_subitems} itens
+                  pesquisados, ou{" "}
                   <strong className="tabular-nums">
                     {latestDiffusion.diffusion_pct.toFixed(1).replace(".", ",")}%
                   </strong>
@@ -1592,7 +1629,7 @@ export function CitizenLayer({
           {/* Next Month Live Nowcast Plain-Portuguese Preview */}
           <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <TrendingUp className="h-4 w-4 text-amber-800" />
                 <h3 className="font-editorial text-base font-semibold text-amber-950">
                   Prévia de {region.region_name} (
@@ -1601,15 +1638,21 @@ export function CitizenLayer({
                   )}
                   )
                 </h3>
+                <InfoTip title="Como estimamos o próximo mês?">
+                  Combinamos a prévia oficial de preços do meio do mês (IPCA-15), os preços semanais
+                  de combustíveis nos postos (ANP) e as projeções de mercado do Banco Central
+                  (Boletim Focus). A faixa de 80% indica o intervalo onde o número oficial costuma
+                  ficar em 8 de cada 10 meses.
+                </InfoTip>
               </div>
               <div className="flex items-center gap-2">
                 {regionalLiveNowcast && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-200">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-200">
                     {regionalLiveNowcast.methodology_tier === "national_mintrace"
-                      ? "U-MIDAS + MinTrace BR"
+                      ? "Estimativa nacional"
                       : regionalLiveNowcast.has_ipca15
-                        ? `IPCA-15 local + ANP ${regionalLiveNowcast.uf_code}`
-                        : `Brasil MinTrace + ANP ${regionalLiveNowcast.uf_code}`}
+                        ? "Com prévia local de preços"
+                        : "Estimativa + combustíveis locais"}
                   </span>
                 )}
                 <button
@@ -1617,7 +1660,7 @@ export function CitizenLayer({
                   onClick={onNavigateTechnical}
                   className="text-xs font-semibold text-amber-900 hover:underline"
                 >
-                  Ver modelo →
+                  Ver metodologia →
                 </button>
               </div>
             </div>
@@ -1673,110 +1716,170 @@ export function CitizenLayer({
         </div>
       </section>
 
-      {/* SIDE-BY-SIDE CITY COMPARATOR */}
-      <CityComparatorCard
-        regions={regions}
-        region={region}
-        profileLabel={activeProfileLabel}
-        activeWeights={activeWeights}
-        isOfficialDynamic={isOfficialDynamic}
-        budgetBrl={budgetBrl}
-        horizonMonths={horizonMonths}
-        primaryCumPersonalPct={personalStats.cumPersonal}
-        primaryBudgetImpactBrl={personalStats.budgetImpactBrl}
-        primaryNowcastPct={
-          regionalLiveNowcast?.point_forecast_pct ?? liveNowcast?.point_forecast_pct ?? null
-        }
-        onSelectRegion={onSelectRegion}
-      />
-
-      {/* MULTI-AGENT VERIFIED EDITORIAL BULLETIN */}
+      {/* PLAIN-PORTUGUESE MONTHLY SUMMARY */}
       <div id="sec-boletim" className="scroll-mt-20">
         <MultiAgentBulletin
+          variant="citizen"
           bulletin={bulletin}
-          accentLabel="Boletim Mensal Verificado por Agentes"
-          subtitle="Produzido em grafo LangGraph e auditado número a número contra o DuckDB oficial."
+          accentLabel="Resumo do Mês"
           onNavigateToArchitecture={onNavigateTechnical}
         />
       </div>
 
-      {/* STORYTELLING CHARTS */}
+      {/* DECLUTTERED 3-TAB EXPLORER */}
       <section
-        id="sec-graficos"
-        className={`scroll-mt-20 grid grid-cols-1 gap-6 transition-opacity duration-200 lg:grid-cols-12 ${
-          loading ? "opacity-60" : "opacity-100"
-        }`}
+        id="sec-explorar"
+        className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6"
       >
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-7">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="font-editorial text-base font-semibold text-stone-900">
-                {evolutionMode === "base1000"
-                  ? `Quanto virou R$ 1.000 de compras há ${horizonMonths} meses`
-                  : `Variação mês a mês: Sua Cesta vs. IPCA Oficial`}
-              </h3>
-              <p className="text-xs text-stone-500">
-                {evolutionMode === "base1000"
-                  ? `Para manter o que custava R$ 1.000, hoje sua cesta exige ${fmtBrl(personalStats.base1000Series[personalStats.base1000Series.length - 1]?.personalVal, 0)}`
-                  : `Comparação mensal em ${region.region_name} vs. média nacional`}
-              </p>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+          <div>
+            <h2 className="font-editorial text-xl font-semibold text-stone-900">Explorar mais</h2>
+            <p className="mt-0.5 text-xs text-stone-500">
+              Simule reajustes, compare cidades ou veja a evolução dos preços ao longo do tempo.
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Ferramentas extras"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] p-1 text-xs"
+          >
+            {(
+              [
+                ["simulator", 'Simulador "E se...?"', Flame],
+                ["comparator", "Comparar cidades", MapPin],
+                ["charts", "Evolução no tempo", LineChart],
+              ] as const
+            ).map(([id, label, Icon]) => {
+              const active = exploreTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setExploreTab(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition focus-visible:ring-2 focus-visible:ring-[#0F5C58] focus-visible:outline-none ${
+                    active
+                      ? "bg-white text-[#0F5C58] shadow-xs"
+                      : "text-stone-600 hover:text-stone-900"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {exploreTab === "simulator" && (
+          <PocketShockSimulator
+            embedded
+            regionName={region.region_name}
+            activeProfileLabel={activeProfileLabel}
+            budgetBrl={budgetBrl}
+            fuelShock={fuelShock}
+            energyShock={energyShock}
+            foodShock={foodShock}
+            rentShock={rentShock}
+            setFuelShock={setFuelShock}
+            setEnergyShock={setEnergyShock}
+            setFoodShock={setFoodShock}
+            setRentShock={setRentShock}
+            shockImpact={shockImpact}
+          />
+        )}
+
+        {exploreTab === "comparator" && (
+          <CityComparatorCard
+            embedded
+            regions={regions}
+            region={region}
+            profileLabel={activeProfileLabel}
+            activeWeights={activeWeights}
+            isOfficialDynamic={isOfficialDynamic}
+            budgetBrl={budgetBrl}
+            horizonMonths={horizonMonths}
+            primaryCumPersonalPct={personalStats.cumPersonal}
+            primaryBudgetImpactBrl={personalStats.budgetImpactBrl}
+            primaryNowcastPct={
+              regionalLiveNowcast?.point_forecast_pct ?? liveNowcast?.point_forecast_pct ?? null
+            }
+            onSelectRegion={onSelectRegion}
+          />
+        )}
+
+        {exploreTab === "charts" && (
+          <div
+            className={`grid grid-cols-1 gap-6 transition-opacity duration-200 lg:grid-cols-12 ${
+              loading ? "opacity-60" : "opacity-100"
+            }`}
+          >
+            <div className="rounded-xl border border-stone-200/80 bg-[#FAF8F5]/40 p-4 lg:col-span-7">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-editorial text-base font-semibold text-stone-900">
+                    {evolutionMode === "base1000"
+                      ? `Quanto virou R$ 1.000 de compras há ${horizonMonths} meses`
+                      : `Variação mês a mês: Sua Cesta vs. IPCA Oficial`}
+                  </h3>
+                  <p className="text-xs text-stone-500">
+                    {evolutionMode === "base1000"
+                      ? `Para manter o que custava R$ 1.000, hoje sua cesta exige ${fmtBrl(personalStats.base1000Series[personalStats.base1000Series.length - 1]?.personalVal, 0)}`
+                      : `Comparação mensal em ${region.region_name} vs. média nacional`}
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg bg-stone-200/70 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setEvolutionMode("base1000")}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      evolutionMode === "base1000"
+                        ? "bg-white text-[#0F5C58] shadow-xs"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    Em R$ 1.000
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEvolutionMode("monthly")}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      evolutionMode === "monthly"
+                        ? "bg-white text-[#0F5C58] shadow-xs"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    Mês a mês (%)
+                  </button>
+                </div>
+              </div>
+              <EChartBox option={comparisonChartOption} height={300} />
             </div>
-            <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setEvolutionMode("base1000")}
-                className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  evolutionMode === "base1000"
-                    ? "bg-white text-[#0F5C58] shadow-xs"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                Base R$ 1.000
-              </button>
-              <button
-                type="button"
-                onClick={() => setEvolutionMode("monthly")}
-                className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  evolutionMode === "monthly"
-                    ? "bg-white text-[#0F5C58] shadow-xs"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                Mensal (%)
-              </button>
+
+            <div className="rounded-xl border border-stone-200/80 bg-[#FAF8F5]/40 p-4 lg:col-span-5">
+              <div className="flex items-center gap-1.5">
+                <h3 className="font-editorial text-base font-semibold text-stone-900">
+                  Baixa Renda vs. Alta Renda em {region.region_name}
+                </h3>
+                <InfoTip title="Por que a inflação varia por renda?" align="right">
+                  Famílias de baixa renda comprometem uma fatia maior do orçamento com comida em
+                  casa, energia e aluguel; famílias de alta renda gastam proporcionalmente mais em
+                  serviços, educação e viagens. Quando um grupo sobe mais que o outro, cada família
+                  sente uma inflação diferente.
+                </InfoTip>
+              </div>
+              <p className="mb-3 text-xs text-stone-500">
+                {latestIncomeGap && latestIncomeGap.gap_12m_pp !== null
+                  ? `Em 12m até ${formatMonthMedium(latestIncomeGap.ref_month)}, a baixa renda acumulou ${fmtPct(latestIncomeGap.low_income_12m_pct)} contra ${fmtPct(latestIncomeGap.high_income_12m_pct)} na alta renda (${fmtPp(latestIncomeGap.gap_12m_pp)}).`
+                  : "Acumulado móvel em 12 meses usando os pesos de consumo do IBGE."}
+              </p>
+              <EChartBox option={incomeGapOption} height={300} />
             </div>
           </div>
-          <EChartBox option={comparisonChartOption} height={300} />
-        </div>
-
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-5">
-          <h3 className="font-editorial text-base font-semibold text-stone-900">
-            Baixa Renda vs. Alta Renda em {region.region_name}
-          </h3>
-          <p className="mb-3 text-xs text-stone-500">
-            {latestIncomeGap && latestIncomeGap.gap_12m_pp !== null
-              ? `Em 12m até ${formatMonthMedium(latestIncomeGap.ref_month)}, a baixa renda acumulou ${fmtPct(latestIncomeGap.low_income_12m_pct)} contra ${fmtPct(latestIncomeGap.high_income_12m_pct)} na alta renda (${fmtPp(latestIncomeGap.gap_12m_pp)}).`
-              : "Acumulado móvel em 12 meses usando estruturas de consumo da POF/IBGE."}
-          </p>
-          <EChartBox option={incomeGapOption} height={300} />
-        </div>
+        )}
       </section>
-
-      {/* POCKET SHOCK SIMULATOR */}
-      <PocketShockSimulator
-        regionName={region.region_name}
-        activeProfileLabel={activeProfileLabel}
-        budgetBrl={budgetBrl}
-        fuelShock={fuelShock}
-        energyShock={energyShock}
-        foodShock={foodShock}
-        rentShock={rentShock}
-        setFuelShock={setFuelShock}
-        setEnergyShock={setEnergyShock}
-        setFoodShock={setFoodShock}
-        setRentShock={setRentShock}
-        shockImpact={shockImpact}
-      />
     </div>
   );
 }

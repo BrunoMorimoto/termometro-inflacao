@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Cpu,
   FileSearch,
+  Newspaper,
   PenTool,
   ShieldCheck,
   Wrench,
@@ -13,12 +14,14 @@ import {
 import { useEffect, useState } from "react";
 import type { AgentTraceStep, BulletinItem } from "../lib/duckdb";
 import { formatDatePtBr, formatMonthMedium } from "../lib/format";
+import { InfoTip } from "./InfoTip";
 
 interface MultiAgentBulletinProps {
   bulletin: BulletinItem | undefined;
   accentLabel: string;
   subtitle?: string;
   defaultExpanded?: boolean;
+  variant?: "citizen" | "technical";
   onNavigateToArchitecture?: () => void;
 }
 
@@ -94,11 +97,13 @@ export function MultiAgentBulletin({
   accentLabel,
   subtitle,
   defaultExpanded = false,
+  variant = "technical",
   onNavigateToArchitecture,
 }: MultiAgentBulletinProps) {
   const [inspectorOpen, setInspectorOpen] = useState(defaultExpanded);
   const [selectedStepIdx, setSelectedStepIdx] = useState(0);
   const [activeAuditTab, setActiveAuditTab] = useState<"trace" | "numbers">("trace");
+  const isCitizen = variant === "citizen";
 
   useEffect(() => {
     setSelectedStepIdx(0);
@@ -112,36 +117,48 @@ export function MultiAgentBulletin({
   const activeStep = trace[selectedStepIdx] ?? trace[0] ?? null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs">
+    <section className="rounded-2xl border border-stone-200/90 bg-white shadow-xs">
       {/* Editorial header */}
-      <div className="border-b border-stone-100 bg-[#FAF8F5]/80 px-6 py-4">
+      <div className="rounded-t-2xl border-b border-stone-100 bg-[#FAF8F5]/80 px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F5C58]/10 text-[#0F5C58]">
-              <Bot className="h-4 w-4" />
+              {isCitizen ? <Newspaper className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
             </span>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold tracking-wider text-[#0F5C58] uppercase">
                   {accentLabel}
                 </span>
-                <span className="rounded-full bg-stone-200/70 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
-                  LangGraph · {trace.length || 4} agentes
-                </span>
+                {!isCitizen && (
+                  <span className="rounded-full bg-stone-200/70 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
+                    LangGraph · {trace.length || 4} agentes
+                  </span>
+                )}
               </div>
-              {subtitle && <p className="text-xs text-stone-500">{subtitle}</p>}
+              {!isCitizen && subtitle && <p className="text-xs text-stone-500">{subtitle}</p>}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {bulletin.fact_check_passed && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {auditEntries.length > 0
-                  ? `${auditEntries.length} números auditados · Zero alucinação`
-                  : `${metricEntries.length} métricas verificadas`}
-              </span>
-            )}
+            {bulletin.fact_check_passed &&
+              (isCitizen ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Números conferidos no IBGE</span>
+                  <InfoTip title="Como conferimos os números?" align="right">
+                    Cada percentual citado neste resumo é conferido automaticamente na base oficial
+                    do IBGE e do Banco Central antes da publicação.
+                  </InfoTip>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  {auditEntries.length > 0
+                    ? `${auditEntries.length} números auditados · Zero alucinação`
+                    : `${metricEntries.length} métricas verificadas`}
+                </span>
+              ))}
           </div>
         </div>
       </div>
@@ -154,37 +171,60 @@ export function MultiAgentBulletin({
         <MarkdownBlock markdown={bulletin.summary_md} />
       </div>
 
-      {/* Interactive LangGraph workflow strip */}
-      <div className="border-t border-stone-200/80 bg-stone-50/70 px-6 py-4">
+      {/* Footer verification strip */}
+      <div className="rounded-b-2xl border-t border-stone-200/80 bg-stone-50/70 px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-semibold text-stone-800">
-              Como nossa equipe de agentes produziu e auditou esta análise
-            </div>
-            <div className="text-[11px] text-stone-500">
-              Corte {formatMonthMedium(bulletin.ref_month)} · Prévia{" "}
-              {formatMonthMedium(bulletin.target_nowcast_month)} (em{" "}
-              {formatDatePtBr(bulletin.as_of_date)}) · Modo: {bulletin.writer_mode} · Revisões:{" "}
-              {bulletin.revision_count}
-            </div>
+            {isCitizen ? (
+              <div className="text-xs text-stone-600">
+                Referência: <strong>{formatMonthMedium(bulletin.ref_month)}</strong> · Prévia:{" "}
+                <strong>{formatMonthMedium(bulletin.target_nowcast_month)}</strong>
+              </div>
+            ) : (
+              <>
+                <div className="text-xs font-semibold text-stone-800">
+                  Como nossa equipe de agentes produziu e auditou esta análise
+                </div>
+                <div className="text-[11px] text-stone-500">
+                  Corte {formatMonthMedium(bulletin.ref_month)} · Prévia{" "}
+                  {formatMonthMedium(bulletin.target_nowcast_month)} (em{" "}
+                  {formatDatePtBr(bulletin.as_of_date)}) · Modo: {bulletin.writer_mode} · Revisões:{" "}
+                  {bulletin.revision_count}
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
-            {onNavigateToArchitecture && (
+            {!isCitizen && onNavigateToArchitecture && (
               <button
                 type="button"
                 onClick={onNavigateToArchitecture}
                 className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
               >
-                Ver Arquitetura & MCP
+                Ver Arquitetura &amp; MCP
               </button>
             )}
             <button
               type="button"
               onClick={() => setInspectorOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800"
+              className={
+                isCitizen
+                  ? "inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-100"
+                  : "inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-stone-800"
+              }
             >
-              {inspectorOpen ? (
+              {isCitizen ? (
+                inspectorOpen ? (
+                  <>
+                    Ocultar verificação <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Como verificamos estes dados <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )
+              ) : inspectorOpen ? (
                 <>
                   Ocultar auditoria <ChevronUp className="h-3.5 w-3.5" />
                 </>
@@ -197,8 +237,8 @@ export function MultiAgentBulletin({
           </div>
         </div>
 
-        {/* Clickable Agent Pipeline Chips */}
-        {trace.length > 0 && (
+        {/* Clickable Agent Pipeline Chips (always shown in Technical; only when expanded in Citizen) */}
+        {(!isCitizen || inspectorOpen) && trace.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {trace.map((step, idx) => {
               const Icon = agentIcon(step.agent_id);
@@ -391,6 +431,18 @@ export function MultiAgentBulletin({
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {isCitizen && onNavigateToArchitecture && (
+              <div className="mt-3 border-t border-stone-100 pt-2.5 text-right">
+                <button
+                  type="button"
+                  onClick={onNavigateToArchitecture}
+                  className="text-xs font-semibold text-[#0F5C58] hover:underline"
+                >
+                  Ver metodologia completa na aba Técnico · Portfólio →
+                </button>
               </div>
             )}
           </div>

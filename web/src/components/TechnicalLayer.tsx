@@ -16,6 +16,7 @@ import {
 } from "../lib/format";
 import { ArchitectureShowcase } from "./ArchitectureShowcase";
 import { EChartBox, type EditorialChartOption } from "./EChartBox";
+import { InfoTip } from "./InfoTip";
 import { MultiAgentBulletin } from "./MultiAgentBulletin";
 
 interface NowcastRunRow extends Record<string, unknown> {
@@ -870,9 +871,18 @@ export function TechnicalLayer({
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="font-editorial text-lg font-semibold text-stone-900">
-                  Nowcasting Multi-Frequência (U-MIDAS + MinTrace + Conformal Fan Chart)
-                </h3>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="font-editorial text-lg font-semibold text-stone-900">
+                    Nowcasting Multi-Frequência (U-MIDAS + MinTrace + Conformal Fan Chart)
+                  </h3>
+                  <InfoTip title="U-MIDAS, MinTrace e Conformal" align="left">
+                    <strong>U-MIDAS</strong> combina séries de frequências diferentes (IPCA mensal,
+                    IPCA-15 de meio de mês e ANP semanal). <strong>MinTrace</strong> reconcilia as
+                    previsões dos 9 grupos para somar exatamente o índice cheio.{" "}
+                    <strong>Conformal</strong> gera bandas 80%/95% sem assumir normalidade dos
+                    erros.
+                  </InfoTip>
+                </div>
                 <p className="mt-0.5 text-xs text-stone-500">
                   Avaliação estritamente out-of-time expansiva com higiene de vintage, IPCA-15
                   ragged-edge e zero vazamento futuro sobre o IPCA Brasil.
@@ -1172,9 +1182,17 @@ export function TechnicalLayer({
             <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-editorial text-lg font-semibold text-stone-900">
-                    Nowcasting Regional (16 Áreas IBGE)
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-editorial text-lg font-semibold text-stone-900">
+                      Nowcasting Regional (16 Áreas IBGE)
+                    </h3>
+                    <InfoTip title="Spread Regional & IPCA-15 Ragged-Edge" align="left">
+                      Em vez de prever cada cidade do zero, modelamos a diferença (spread) frente à
+                      âncora MinTrace Brasil usando o IPCA-15 local já divulgado no mês
+                      (<em>ragged-edge</em>, 11 áreas) e preços semanais de combustíveis da ANP por
+                      UF (16 áreas), com intervalos conformes calibrados por praça.
+                    </InfoTip>
+                  </div>
                   <p className="mt-0.5 text-xs text-stone-500">
                     Modelo de spread sobre a âncora MinTrace Brasil combinando IPCA-15 local (11
                     áreas, ragged-edge) e combustíveis ANP por UF, com bandas conformes por cidade.
@@ -1319,6 +1337,7 @@ export function TechnicalLayer({
           )}
 
           <MultiAgentBulletin
+            variant="technical"
             bulletin={bulletin}
             accentLabel="Nota Técnica Auditada"
             onNavigateToArchitecture={() => setSubTab("architecture")}
@@ -1332,9 +1351,17 @@ export function TechnicalLayer({
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="font-editorial text-lg font-semibold text-stone-900">
-                  Identidade Contábil Exata — {region.region_name}
-                </h3>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="font-editorial text-lg font-semibold text-stone-900">
+                    Identidade Contábil Exata — {region.region_name}
+                  </h3>
+                  <InfoTip title="Identidade Contábil & Livres vs. Monitorados" align="left">
+                    Cada item contribui exatamente com <em>peso × variação / 100</em> (em p.p.),
+                    conciliando com o índice cheio do IBGE. <strong>Livres</strong> seguem oferta e
+                    demanda; <strong>Monitorados</strong> dependem de tarifas reguladas ou contratos
+                    (energia, combustíveis, plano de saúde).
+                  </InfoTip>
+                </div>
                 <p className="mt-0.5 text-xs text-stone-500">
                   Soma ponderada das contribuições em p.p. conciliada explicitamente com a variação
                   cheia publicada pelo IBGE.
@@ -1428,6 +1455,11 @@ export function TechnicalLayer({
                 <h3 className="font-editorial text-base font-semibold text-stone-900">
                   Índice de Difusão de Subitens — {region.region_name}
                 </h3>
+                <InfoTip title="O que mede a Difusão?">
+                  Percentual dos subitens (nível 4 do IBGE) que tiveram alta no mês. Acima de 50%
+                  indica inflação mais espalhada; abaixo de 50% indica pressão concentrada em poucos
+                  itens.
+                </InfoTip>
               </div>
               <p className="mb-3 text-xs text-stone-500">
                 Percentual de subitens (nível 4) com variação mensal positiva (referência: 50%).
@@ -1441,6 +1473,12 @@ export function TechnicalLayer({
                 <h3 className="font-editorial text-base font-semibold text-stone-900">
                   Decomposição Econométrica em Forma Reduzida (OLS+HAC — Brasil)
                 </h3>
+                <InfoTip title="OLS+HAC vs. Identidade Contábil" align="right">
+                  Regressão linear com erros-padrão Newey-West (<strong>HAC</strong>, robustos a
+                  heterocedasticidade e autocorrelação). É uma associação estatística descritiva
+                  para fatores macro (câmbio, commodities, energia) — não é identificação causal
+                  SVAR.
+                </InfoTip>
               </div>
               <p className="mb-3 text-xs text-stone-500">
                 Regressão empírica em forma reduzida sobre o IPCA Brasil{" "}
