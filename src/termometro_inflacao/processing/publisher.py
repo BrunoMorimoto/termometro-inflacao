@@ -123,6 +123,22 @@ def publish_web_snapshot(
         "mart_nowcast_metrics": "SELECT * FROM mart_nowcast_metrics ORDER BY rmse_pp ASC",
     }
 
+    optional_queries: dict[str, str] = {
+        "dim_regional_stratum_weights": (
+            "SELECT * FROM dim_regional_stratum_weights ORDER BY region_code ASC, item_code ASC"
+        ),
+        "mart_nowcast_regional": (
+            "SELECT * FROM mart_nowcast_regional ORDER BY region_code ASC, target_ref_month ASC"
+        ),
+        "mart_nowcast_regional_metrics": (
+            "SELECT * FROM mart_nowcast_regional_metrics "
+            "ORDER BY has_ipca15 DESC, rmse_pp ASC"
+        ),
+    }
+    for opt_name, opt_sql in optional_queries.items():
+        if src_db.table_exists(opt_name):
+            export_queries[opt_name] = opt_sql
+
     exported_frames: dict[str, pl.DataFrame] = {}
     file_entries: list[PublishedFileEntry] = []
     total_bytes = 0

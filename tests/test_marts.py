@@ -198,7 +198,12 @@ def _seed_synthetic_staging(settings: Settings, n_months: int = 16) -> None:
                     "weight_pct": group_weights[code],
                 }
                 ipca_rows.append(g_row)
-                inpc_rows.append(g_row)
+                inpc_w = group_weights[code]
+                if code == "7170":
+                    inpc_w = group_weights[code] + 4.0
+                elif code == "7766":
+                    inpc_w = max(1.0, group_weights[code] - 4.0)
+                inpc_rows.append({**g_row, "weight_pct": inpc_w})
 
             for s_code, s_name, p_code, s_w in subgroups:
                 ipca_rows.append(
@@ -297,3 +302,78 @@ def test_build_all_marts_creates_delta_and_duckdb_tables_and_identities(tmp_path
     )
     assert struct.height >= 10
     assert float(struct["err"].max() or 0.0) < 1e-9
+
+
+def test_dim_regional_stratum_weights_uses_official_inpc_per_city() -> None:
+    from termometro_inflacao.processing.marts import (
+        build_dim_regional_stratum_weights,
+        build_mart_income_gap,
+    )
+
+    codes = list(IPCA_GROUP_CODES)
+    ipca_rows = []
+    inpc_rows = []
+    for r_code, food_ipca, food_inpc in (("1", 21.0, 25.0), ("3501", 19.0, 23.0)):
+        rest_ipca = (100.0 - food_ipca) / (len(codes) - 1)
+        rest_inpc = (100.0 - food_inpc) / (len(codes) - 1)
+        for c in codes:
+            w_ip = food_ipca if c == "7170" else rest_ipca
+            w_in = food_inpc if c == "7170" else rest_inpc
+            m_pct = 1.5 if c == "7170" else 0.2
+            ipca_rows.append(
+                {
+                    "ref_month": "2026-11",
+                    "region_code": r_code,
+                    "item_code": c,
+                    "monthly_pct": m_pct,
+                    "weight_pct": w_ip,
+                }
+            )
+            inpc_rows.append(
+                {
+                    "ref_month": "2026-11",
+                    "region_code": r_code,
+                    "item_code": c,
+                    "monthly_pct": m_pct,
+                    "weight_pct": w_in,
+                }
+            )
+        ipca_rows.append(
+            {
+                "ref_month": "2026-11",
+                "region_code": r_code,
+                "item_code": "7169",
+                "monthly_pct": 0.5,
+                "weight_pct": 100.0,
+            }
+        )
+        inpc_rows.append(
+            {
+                "ref_month": "2026-11",
+                "region_code": r_code,
+                "item_code": "7169",
+                "monthly_pct": 0.6,
+                "weight_pct": 100.0,
+            }
+        )
+
+    fact_ipca = pl.DataFrame(ipca_rows)
+    fact_inpc = pl.DataFrame(inpc_rows)
+    dim_w = build_dim_regional_stratum_weights(fact_ipca, fact_inpc)
+    assert dim_w.height == 18
+    assert set(dim_w["weight_source"].to_list()) == {"ibge_inpc_ipca_official"}
+
+    for r_code, expected_food_inpc in (("1", 25.0), ("3501", 23.0)):
+        sub = dim_w.filter(pl.col("region_code") == r_code)
+        assert float(sub["inpc_low_weight_pct"].sum()) == pytest.approx(100.0, abs=0.01)
+        assert float(sub["ipca_official_weight_pct"].sum()) == pytest.approx(100.0, abs=0.01)
+        assert float(sub["high_income_weight_pct"].sum()) == pytest.approx(100.0, abs=0.01)
+        food_row = sub.filter(pl.col("item_code") == "7170")
+        assert float(food_row["inpc_low_weight_pct"][0]) == pytest.approx(expected_food_inpc)
+        assert float(food_row["high_income_weight_pct"][0]) < float(
+            food_row["inpc_low_weight_pct"][0]
+        )
+
+    gap = build_mart_income_gap(fact_ipca, fact_inpc)
+    assert gap.height == 2
+    assert float(gap["gap_low_minus_high_pp"].min() or 0.0) > 0.0

@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 MART_TABLE_NAMES: tuple[str, ...] = (
     "dim_region",
     "dim_item",
+    "dim_regional_stratum_weights",
     "fact_ipca_monthly",
     "fact_inpc_monthly",
     "fact_macro_daily",
@@ -364,40 +365,170 @@ def _compound_12m_series(values: pl.Series) -> list[float | None]:
     return out
 
 
+INPC_EXPENDITURE_SHARE_THETA = 0.42
+
+
+def build_dim_regional_stratum_weights(
+    fact_ipca: pl.DataFrame,
+    fact_inpc: pl.DataFrame,
+    theta: float = INPC_EXPENDITURE_SHARE_THETA,
+) -> pl.DataFrame:
+    """Build latest official city-specific IBGE/INPC (1-5 SM), IPCA, and implied >5 SM weights."""
+    if not (0.0 < theta < 1.0):
+        raise ValueError(f"theta must be in (0, 1); got {theta}.")
+
+    group_codes = list(IPCA_GROUP_CODES)
+    ipca_w = fact_ipca.filter(
+        pl.col("item_code").is_in(group_codes) & pl.col("weight_pct").is_not_null()
+    ).select(
+        ["ref_month", "region_code", "item_code", pl.col("weight_pct").alias("w_ipca")]
+    )
+    inpc_w = fact_inpc.filter(
+        pl.col("item_code").is_in(group_codes) & pl.col("weight_pct").is_not_null()
+    ).select(
+        ["ref_month", "region_code", "item_code", pl.col("weight_pct").alias("w_inpc")]
+    )
+
+    latest_per_region = (
+        ipca_w.group_by(["region_code", "ref_month"])
+        .agg(pl.len().alias("n_groups"))
+        .filter(pl.col("n_groups") == len(group_codes))
+        .group_by("region_code")
+        .agg(pl.col("ref_month").max().alias("ref_month"))
+    )
+
+    latest_ipca = ipca_w.join(latest_per_region, on=["region_code", "ref_month"], how="inner")
+    joined = latest_ipca.join(inpc_w, on=["ref_month", "region_code", "item_code"], how="left")
+
+    fallback_rows = [
+        {
+            "item_code": code,
+            "fb_low": float(POF_STRATUM_WEIGHTS["low_income"][code]),
+            "fb_high": float(POF_STRATUM_WEIGHTS["high_income"][code]),
+        }
+        for code in group_codes
+    ]
+    joined = joined.join(pl.DataFrame(fallback_rows), on="item_code", how="left")
+
+    region_frames: list[pl.DataFrame] = []
+    for _, reg_df in joined.group_by("region_code", maintain_order=True):
+        has_all_inpc = int(reg_df["w_inpc"].is_not_null().sum()) == len(group_codes)
+        if has_all_inpc:
+            raw_low = reg_df["w_inpc"].to_numpy().astype(float)
+            raw_ipca = reg_df["w_ipca"].to_numpy().astype(float)
+            low_norm = (raw_low / raw_low.sum()) * 100.0
+            ipca_norm = (raw_ipca / raw_ipca.sum()) * 100.0
+            raw_high = [
+                max(0.5, (float(wi) - theta * float(wl)) / (1.0 - theta))
+                for wi, wl in zip(ipca_norm, low_norm, strict=True)
+            ]
+            high_sum = sum(raw_high)
+            high_norm = [(v / high_sum) * 100.0 for v in raw_high]
+            source_label = "ibge_inpc_ipca_official"
+        else:
+            raw_low = reg_df["fb_low"].to_numpy().astype(float)
+            raw_ipca = reg_df["w_ipca"].to_numpy().astype(float)
+            raw_high_fb = reg_df["fb_high"].to_numpy().astype(float)
+            low_norm = (raw_low / raw_low.sum()) * 100.0
+            ipca_norm = (raw_ipca / raw_ipca.sum()) * 100.0
+            high_norm = ((raw_high_fb / raw_high_fb.sum()) * 100.0).tolist()
+            source_label = "pof_stylized_fallback"
+
+        region_frames.append(
+            reg_df.select(["ref_month", "region_code", "item_code"]).with_columns(
+                pl.Series("inpc_low_weight_pct", [round(float(x), 4) for x in low_norm]),
+                pl.Series("ipca_official_weight_pct", [round(float(x), 4) for x in ipca_norm]),
+                pl.Series("high_income_weight_pct", [round(float(x), 4) for x in high_norm]),
+                pl.lit(source_label).alias("weight_source"),
+            )
+        )
+
+    if not region_frames:
+        return pl.DataFrame(
+            schema={
+                "ref_month": pl.Utf8(),
+                "region_code": pl.Utf8(),
+                "item_code": pl.Utf8(),
+                "inpc_low_weight_pct": pl.Float64(),
+                "ipca_official_weight_pct": pl.Float64(),
+                "high_income_weight_pct": pl.Float64(),
+                "weight_source": pl.Utf8(),
+            }
+        )
+
+    return pl.concat(region_frames, how="vertical").sort(["region_code", "item_code"])
+
+
 def build_mart_income_gap(
     fact_ipca: pl.DataFrame,
     fact_inpc: pl.DataFrame,
+    theta: float = INPC_EXPENDITURE_SHARE_THETA,
 ) -> pl.DataFrame:
-    """Build POF-reweighted income stratum inflation series and low-minus-high gap."""
-    weight_rows: list[dict[str, Any]] = []
-    for code in IPCA_GROUP_CODES:
-        weight_rows.append(
-            {
-                "item_code": code,
-                "w_low": POF_STRATUM_WEIGHTS["low_income"][code],
-                "w_mid": POF_STRATUM_WEIGHTS["middle_income"][code],
-                "w_high": POF_STRATUM_WEIGHTS["high_income"][code],
-            }
-        )
-    weights_df = pl.DataFrame(weight_rows)
+    """Build city-specific official INPC/IPCA (and implied >5 SM) income stratum inflation."""
+    group_codes = list(IPCA_GROUP_CODES)
+    fallback_rows = [
+        {
+            "item_code": code,
+            "fb_low": float(POF_STRATUM_WEIGHTS["low_income"][code]),
+            "fb_mid": float(POF_STRATUM_WEIGHTS["middle_income"][code]),
+            "fb_high": float(POF_STRATUM_WEIGHTS["high_income"][code]),
+        }
+        for code in group_codes
+    ]
+    weights_df = pl.DataFrame(fallback_rows)
 
-    group_returns = (
+    inpc_group_w = fact_inpc.filter(
+        pl.col("item_code").is_in(group_codes) & pl.col("weight_pct").is_not_null()
+    ).select(["ref_month", "region_code", "item_code", pl.col("weight_pct").alias("w_inpc_raw")])
+
+    ipca_groups = (
         fact_ipca.filter(
-            pl.col("item_code").is_in(list(IPCA_GROUP_CODES)) & pl.col("monthly_pct").is_not_null()
+            pl.col("item_code").is_in(group_codes) & pl.col("monthly_pct").is_not_null()
         )
+        .join(inpc_group_w, on=["ref_month", "region_code", "item_code"], how="left")
         .join(weights_df, on="item_code", how="inner")
-        .group_by(["ref_month", "region_code"])
-        .agg(
-            ((pl.col("monthly_pct") * pl.col("w_low")).sum() / pl.col("w_low").sum()).alias(
-                "low_income_pct"
-            ),
-            ((pl.col("monthly_pct") * pl.col("w_mid")).sum() / pl.col("w_mid").sum()).alias(
-                "middle_income_pct"
-            ),
-            ((pl.col("monthly_pct") * pl.col("w_high")).sum() / pl.col("w_high").sum()).alias(
-                "high_income_pct"
-            ),
+    )
+
+    inpc_coverage = ipca_groups.group_by(["ref_month", "region_code"]).agg(
+        (
+            (pl.col("w_inpc_raw").is_not_null().sum() == len(group_codes))
+            & (pl.col("weight_pct").is_not_null().sum() == len(group_codes))
+        ).alias("use_official_weights")
+    )
+
+    weighted = (
+        ipca_groups.join(inpc_coverage, on=["ref_month", "region_code"], how="inner")
+        .with_columns(
+            pl.when(pl.col("use_official_weights"))
+            .then(pl.col("w_inpc_raw"))
+            .otherwise(pl.col("fb_low"))
+            .alias("w_low"),
+            pl.when(pl.col("use_official_weights"))
+            .then(pl.col("weight_pct"))
+            .otherwise(pl.col("fb_mid"))
+            .alias("w_mid"),
+            pl.when(pl.col("use_official_weights"))
+            .then(
+                pl.max_horizontal(
+                    pl.lit(0.5),
+                    (pl.col("weight_pct") - theta * pl.col("w_inpc_raw")) / (1.0 - theta),
+                )
+            )
+            .otherwise(pl.col("fb_high"))
+            .alias("w_high"),
         )
+    )
+
+    group_returns = weighted.group_by(["ref_month", "region_code"]).agg(
+        ((pl.col("monthly_pct") * pl.col("w_low")).sum() / pl.col("w_low").sum()).alias(
+            "low_income_pct"
+        ),
+        ((pl.col("monthly_pct") * pl.col("w_mid")).sum() / pl.col("w_mid").sum()).alias(
+            "middle_income_pct"
+        ),
+        ((pl.col("monthly_pct") * pl.col("w_high")).sum() / pl.col("w_high").sum()).alias(
+            "high_income_pct"
+        ),
     )
 
     ipca_headline = fact_ipca.filter(pl.col("item_code") == "7169").select(
@@ -642,6 +773,9 @@ def build_all_marts(settings: Settings) -> list[MartBuildOutcome]:
     dim_item = build_dim_item(stg_ipca)
     fact_ipca_monthly = build_fact_ibge_monthly(stg_ipca)
     fact_inpc_monthly = build_fact_ibge_monthly(stg_inpc)
+    dim_regional_stratum_weights = build_dim_regional_stratum_weights(
+        fact_ipca_monthly, fact_inpc_monthly
+    )
     fact_macro_daily = build_fact_macro_daily(stg_bcb_sgs)
     fact_anp_weekly = build_fact_anp_weekly(stg_anp)
 
@@ -655,6 +789,7 @@ def build_all_marts(settings: Settings) -> list[MartBuildOutcome]:
     tables: dict[str, pl.DataFrame] = {
         "dim_region": dim_region,
         "dim_item": dim_item,
+        "dim_regional_stratum_weights": dim_regional_stratum_weights,
         "fact_ipca_monthly": fact_ipca_monthly,
         "fact_inpc_monthly": fact_inpc_monthly,
         "fact_macro_daily": fact_macro_daily,
@@ -664,4 +799,4 @@ def build_all_marts(settings: Settings) -> list[MartBuildOutcome]:
         "mart_income_gap": mart_income_gap,
         "mart_structural_shocks": mart_structural_shocks,
     }
-    return persist_mart_tables(settings, tables)
+    return persist_mart_tables(settings, tables, schema_mode="overwrite")

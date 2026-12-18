@@ -11,14 +11,20 @@ from termometro_inflacao.modeling.nowcast import (
     compute_winkler_score,
     run_nowcast_pipeline,
 )
+from termometro_inflacao.modeling.regional_nowcast import (
+    RegionalNowcastOutcome,
+    run_regional_nowcast_pipeline,
+)
 
 __all__ = [
     "AR_SEASONAL_COLS",
     "ConformalInterval",
     "NowcastPipelineOutcome",
+    "RegionalNowcastOutcome",
     "UMIDAS_FEATURE_COLS",
     "compute_conformal_intervals",
     "compute_diebold_mariano",
     "compute_winkler_score",
     "run_nowcast_pipeline",
+    "run_regional_nowcast_pipeline",
 ]

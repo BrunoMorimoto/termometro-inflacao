@@ -205,7 +205,16 @@ def run_nowcast(
         min_train_months=min_train_months,
         conformal_window=conformal_window,
     )
-    typer.echo(outcome.model_dump_json(indent=2))
+    from termometro_inflacao.modeling.regional_nowcast import run_regional_nowcast_pipeline
+
+    reg_outcome = run_regional_nowcast_pipeline(
+        settings=settings,
+        min_train_months=min(18, min_train_months),
+        conformal_window=conformal_window,
+    )
+    payload = outcome.model_dump()
+    payload["regional"] = reg_outcome.model_dump()
+    typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
 
 
 @app.command("generate-bulletins")

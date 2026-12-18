@@ -233,6 +233,17 @@ def test_dagster_marts_and_nowcasting_asset_checks_pass(
             }
         ),
         "dim_item": pl.DataFrame({"item_code": ["7169"]}),
+        "dim_regional_stratum_weights": pl.DataFrame(
+            {
+                "ref_month": ["2026-11"],
+                "region_code": ["1"],
+                "item_code": ["7170"],
+                "inpc_low_weight_pct": [24.7],
+                "ipca_official_weight_pct": [21.7],
+                "high_income_weight_pct": [19.5],
+                "weight_source": ["ibge_inpc_ipca_official"],
+            }
+        ),
         "fact_ipca_monthly": pl.DataFrame(
             {
                 "ref_month": ["2026-11"],

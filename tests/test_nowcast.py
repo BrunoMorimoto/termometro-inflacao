@@ -216,3 +216,135 @@ def test_winkler_score_and_diebold_mariano_statistics() -> None:
     dm_stat, p_val = compute_diebold_mariano(good_errs, bad_errs, h=1)
     assert dm_stat is not None and dm_stat < -2.0
     assert p_val is not None and p_val < 0.05
+
+
+def test_run_regional_nowcast_pipeline_end_to_end(tmp_path: Path) -> None:
+    from termometro_inflacao.modeling.regional_nowcast import run_regional_nowcast_pipeline
+    from termometro_inflacao.processing.marts import persist_mart_tables
+
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
+    settings.ensure_directories()
+
+    rng = np.random.default_rng(101)
+    months = [shift_ref_month("2021-01", i) for i in range(48)]
+    live_m = next_ref_month(months[-1])
+    regions = [
+        ("1", "Brasil", "N1", "brazil_headline", "BR", True),
+        ("3501", "São Paulo", "N7", "metropolitan_region", "SP", False),
+        ("3201", "Grande Vitória", "N7", "metropolitan_region", "ES", False),
+    ]
+
+    dim_region = pl.DataFrame(
+        {
+            "region_code": [r[0] for r in regions],
+            "region_name": [r[1] for r in regions],
+            "region_level": [r[2] for r in regions],
+            "ibge_area_type": [r[3] for r in regions],
+            "uf_code": [r[4] for r in regions],
+            "is_headline_brazil": [r[5] for r in regions],
+        }
+    )
+
+    ipca_rows = []
+    ipca15_rows = []
+    nat_run_rows = []
+    for idx, m in enumerate(months + [live_m]):
+        is_live = m == live_m
+        br_val = 0.40 + 0.15 * math.sin(idx / 3.0)
+        as_of = f"{m}-28" if not is_live else f"{m}-16"
+        nat_run_rows.append(
+            {
+                "run_id": "test_run",
+                "target_ref_month": m,
+                "as_of_date": as_of,
+                "is_live": is_live,
+                "model_name": "hierarchical_mintrace",
+                "point_forecast_pct": br_val + float(rng.normal(0.0, 0.05)),
+                "lower_80_pct": br_val - 0.15,
+                "upper_80_pct": br_val + 0.15,
+                "lower_95_pct": br_val - 0.25,
+                "upper_95_pct": br_val + 0.25,
+                "focus_median_pct": br_val,
+                "focus_std_pct": 0.08,
+                "realized_pct": None if is_live else br_val,
+                "abs_error_pp": None if is_live else 0.05,
+            }
+        )
+        if not is_live:
+            for r_code, r_name, r_level, _, _, _ in regions:
+                spread = 0.0 if r_code == "1" else (0.12 if r_code == "3501" else -0.08)
+                val = br_val + spread + float(rng.normal(0.0, 0.04))
+                ipca_rows.append(
+                    {
+                        "ref_month": m,
+                        "region_code": r_code,
+                        "region_name": r_name,
+                        "region_level": r_level,
+                        "item_code": "7169",
+                        "item_name": "Índice geral",
+                        "hierarchy_level": 0,
+                        "parent_item_code": None,
+                        "monthly_pct": val,
+                        "ytd_pct": val,
+                        "yoy_12m_pct": val * 12,
+                        "weight_pct": 100.0,
+                        "vintage_date": as_of,
+                    }
+                )
+                if r_code in ("1", "3501"):
+                    ipca15_rows.append(
+                        {
+                            "ref_month": m,
+                            "region_code": r_code,
+                            "region_name": r_name,
+                            "region_level": r_level,
+                            "item_code": "7169",
+                            "item_name": "Índice geral",
+                            "hierarchy_level": 0,
+                            "parent_item_code": None,
+                            "monthly_pct": val * 0.95,
+                            "ytd_pct": val,
+                            "yoy_12m_pct": val * 12,
+                            "weight_pct": 100.0,
+                            "vintage_date": as_of,
+                        }
+                    )
+
+    staging_lake = DeltaLakeManager(settings.staging_dir)
+    staging_lake.write_table("stg_ibge_ipca", pl.DataFrame(ipca_rows))
+    staging_lake.write_table("stg_ibge_ipca15", pl.DataFrame(ipca15_rows))
+    persist_mart_tables(
+        settings,
+        {
+            "dim_region": dim_region,
+            "mart_nowcast_runs": pl.DataFrame(nat_run_rows),
+        },
+        schema_mode="overwrite",
+    )
+
+    outcome = run_regional_nowcast_pipeline(
+        settings=settings,
+        min_train_months=12,
+        conformal_window=18,
+        min_calibration_samples=8,
+    )
+    assert outcome.regions_modeled == 2
+    assert outcome.ipca15_regions_count == 1
+    assert outcome.live_target_month == live_m
+
+    marts_lake = DeltaLakeManager(settings.marts_dir)
+    reg_runs = marts_lake.read_table("mart_nowcast_regional")
+    reg_metrics = marts_lake.read_table("mart_nowcast_regional_metrics")
+    assert set(reg_metrics["methodology_tier"].to_list()) == {
+        "national_mintrace",
+        "ipca15_umidas_spread",
+        "national_anchor_anp_spread",
+    }
+    live_sp = reg_runs.filter((pl.col("region_code") == "3501") & pl.col("is_live"))
+    assert live_sp.height == 1
+    assert float(live_sp["lower_95_pct"][0]) <= float(live_sp["lower_80_pct"][0]) <= float(
+        live_sp["point_forecast_pct"][0]
+    )
+    assert float(live_sp["point_forecast_pct"][0]) <= float(live_sp["upper_80_pct"][0]) <= float(
+        live_sp["upper_95_pct"][0]
+    )
