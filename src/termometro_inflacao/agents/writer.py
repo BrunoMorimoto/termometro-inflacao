@@ -140,6 +140,7 @@ def generate_deterministic_draft(
     ref_long = _format_month_long(ref_month)
     ref_short = _format_month_short(ref_month)
     disclosure = str(accounting_facts["geographic_scope_disclosure"])
+    citizen_scope_note = str(accounting_facts.get("citizen_scope_note", disclosure))
     top_up_name = _clean_ibge_label(str(accounting_facts["top_up_group_name"]))
     raw_down = accounting_facts.get("top_down_group_name")
     top_down_name = _clean_ibge_label(str(raw_down)) if raw_down else None
@@ -178,7 +179,7 @@ def generate_deterministic_draft(
         if top_down_name and top_down_m_pct is not None and top_down_m_pct < 0:
             relief_line = (
                 f" Na direção oposta, **{top_down_name}** ajudou a segurar o orçamento "
-                f"(**{_fmt_ptbr(top_down_m_pct, signed=True)}%** no mês)."
+                f"(recuo de **{_fmt_ptbr(abs(top_down_m_pct))}%** no mês)."
             )
         elif top_down_name and "top_down_group_pp" in cited_metrics:
             relief_line = (
@@ -221,7 +222,7 @@ def generate_deterministic_draft(
             f"Nossa prévia estatística estima alta de **{_fmt_ptbr(nc_point)}%** "
             f"para {target_long}{fan_txt}{focus_txt}. "
             f"A maior pressão esperada continua em **{top_nowcast_group}**.\n\n"
-            f"> {disclosure}"
+            f"> {citizen_scope_note}"
         )
         return EditorialDraft(title=title, summary_md=summary_md)
 
@@ -319,16 +320,19 @@ def generate_llm_draft(
     citizen_reqs = (
         "Escreva em estilo jornalístico claro e direto para o cidadão brasileiro em até 3 "
         "parágrafos curtos, proibindo jargões técnicos ('p.p.', 'MinTrace', 'U-MIDAS', 'IC 80%', "
-        "'HAC', 'R²'). "
+        "'HAC', 'R²', 'difusão', 'N1', 'N6', 'N7'). "
+        "Arredonde TODOS os percentuais para 2 casas decimais com vírgula, como 0,78% ou 58,36% — "
+        "nunca escreva 3 ou 4 casas decimais como 0,7818%. "
+        "Em quedas, escreva 'queda de 0,37%' ou 'recuo de 0,37%' — nunca 'recuo de -0,37%'. "
         "Parágrafo 1: informe a inflação mensal oficial (`headline_pct` em %), o principal "
         "grupo de pressão usando sua variação mensal em % (`top_up_group_monthly_pct`, nunca "
         "em p.p.) e, se `top_down_group_monthly_pct` for negativo, o grupo que ajudou a aliviar "
-        "os preços (%). "
-        "Parágrafo 2: explique o espalhamento da alta usando exatamente o termo 'difusão' com "
-        "`diffusion_pct` (%) e compare o impacto no bolso usando 'baixa renda' "
-        "(`low_income_12m_pct` ou `low_income_monthly_pct` %) vs. 'alta renda' "
-        "(`high_income_12m_pct` ou `high_income_monthly_pct` %), escolhendo apenas chaves "
-        "presentes em `cited_metrics` (não invente razões como '6 em cada 10'). "
+        "os preços (ex.: 'recuo de 0,37%'). "
+        "Parágrafo 2: informe o espalhamento dizendo que X% dos produtos pesquisados ficaram "
+        "mais caros (`diffusion_pct` %), sem usar o jargão 'difusão', e compare o impacto no bolso "
+        "usando 'baixa renda' (`low_income_12m_pct` ou `low_income_monthly_pct` %) vs. "
+        "'alta renda' (`high_income_12m_pct` ou `high_income_monthly_pct` %), escolhendo apenas "
+        "chaves presentes em `cited_metrics` (não invente razões como '6 em cada 10'). "
         "Parágrafo 3: antecipe a prévia do próximo mês (`nowcast_point_pct` %) usando redação "
         "natural como 'a faixa mais provável (80% de confiança) vai de X% a Y%' "
         "(`nowcast_lower_80_pct` a `nowcast_upper_80_pct`); jamais escreva construções "
@@ -336,6 +340,12 @@ def generate_llm_draft(
         if audience == "citizen"
         else "Citar obrigatoriamente `headline_pct` (%), `residual_pp` (p.p.), `diffusion_pct` (%) "
         "e `nowcast_point_pct` (%), usando 'R² =' em vez de LaTeX '$R^2$'."
+    )
+    scope_rule = (
+        "(5) inclua o `citizen_scope_note` ao final como citação `> ...` "
+        "(sem códigos como '(N1)', '(N6)' ou '(N7)'); "
+        if audience == "citizen"
+        else "(5) inclua o `geographic_scope_disclosure` ao final como citação `> ...`; "
     )
     system_prompt = (
         "Você é redator econômico sênior do Termômetro Real da Inflação (pt-BR). "
@@ -350,7 +360,7 @@ def generate_llm_draft(
         "'1.Alimentação e bebidas') e escreva meses em português ('novembro de 2026' ou "
         "'Nov/2026'); "
         f"(4) {citizen_reqs} "
-        "(5) inclua o `geographic_scope_disclosure` ao final como citação `> ...`; "
+        f"{scope_rule}"
         'responda estritamente em JSON com chaves `"title"` e `"summary_md"`.'
     )
     user_payload = json.dumps(

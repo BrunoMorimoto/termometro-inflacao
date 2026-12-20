@@ -1,5 +1,5 @@
 import { HelpCircle, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export interface InfoTipProps {
   title: string;
@@ -17,7 +17,7 @@ export function InfoTip({
   align = "center",
 }: InfoTipProps) {
   const [open, setOpen] = useState(false);
-  const [openAbove, setOpenAbove] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
   const rootRef = useRef<HTMLSpanElement | null>(null);
   const titleId = useId();
 
@@ -36,11 +36,19 @@ export function InfoTip({
       }
     };
 
+    const handleViewportChange = () => {
+      setOpen(false);
+    };
+
     document.addEventListener("mousedown", handleMouseDown);
     window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleViewportChange, { capture: true, passive: true });
+    window.addEventListener("resize", handleViewportChange, { passive: true });
     return () => {
       document.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleViewportChange, { capture: true });
+      window.removeEventListener("resize", handleViewportChange);
     };
   }, [open]);
 
@@ -48,19 +56,26 @@ export function InfoTip({
     e.stopPropagation();
     if (!open && rootRef.current) {
       const rect = rootRef.current.getBoundingClientRect();
-      setOpenAbove(window.innerHeight - rect.bottom < 190 && rect.top > 190);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(288, vw - 32);
+      const idealLeft =
+        align === "left"
+          ? rect.left
+          : align === "right"
+            ? rect.right - width
+            : rect.left + rect.width / 2 - width / 2;
+      const left = Math.max(16, Math.min(idealLeft, vw - width - 16));
+      const openAbove = vh - rect.bottom < 190 && rect.top > 190;
+      const style: CSSProperties = {
+        width: `${width}px`,
+        left: `${left}px`,
+        ...(openAbove ? { bottom: `${vh - rect.top + 8}px` } : { top: `${rect.bottom + 8}px` }),
+      };
+      setPopoverStyle(style);
     }
     setOpen((prev) => !prev);
   };
-
-  const alignClass =
-    align === "left"
-      ? "left-0"
-      : align === "right"
-        ? "right-0"
-        : "left-1/2 -translate-x-1/2";
-
-  const positionClass = openAbove ? "bottom-full mb-2" : "top-full mt-2";
 
   const buttonToneClass =
     tone === "dark"
@@ -80,13 +95,14 @@ export function InfoTip({
         <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
 
-      {open && (
+      {open && popoverStyle && (
         <span
           id={titleId}
           role="dialog"
           aria-label={title}
           onClick={(e) => e.stopPropagation()}
-          className={`absolute z-40 block w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal leading-relaxed text-stone-700 shadow-lg sm:w-72 ${positionClass} ${alignClass}`}
+          style={popoverStyle}
+          className="fixed z-50 block rounded-xl border border-stone-200 bg-white p-3 text-left text-xs font-normal normal-case tracking-normal leading-relaxed text-stone-700 shadow-lg"
         >
           <span className="mb-1 flex items-start justify-between gap-2">
             <span className="font-semibold text-stone-900">{title}</span>

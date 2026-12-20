@@ -11,13 +11,14 @@ O projeto adota uma tese orientada a **rigor metodológico + engenharia moderna 
 3. **Modelagem Avançada em Séries Temporais & Econometria:**
    - **Nowcasting multi-frequência (`U-MIDAS` *ragged-edge*)** combinando **IPCA-15 (`7062`)**, sinais semanais (**ANP**) e diários (**BCB PTAX**, **Focus**) conforme a disponibilidade real na data de corte (`as_of_date`).
    - **Reconciliação Hierárquica (`MinTrace`)** via ecossistema **Nixtla** (`hierarchicalforecast`) garantindo coerência matemática entre os 9 grupos e o IPCA cheio a partir de resíduos *out-of-fold*.
-   - **Incerteza Calibrada (`Conformal Prediction`)** produzindo *fan charts* causais (80% e 95%) auditados fora da amostra contra a dispersão do Boletim Focus.
+   - **Incerteza Calibrada (`Conformal Prediction`)** produzindo *fan charts* causais (80% e 95%) auditados fora da amostra com **Winkler Score** e teste **Diebold-Mariano (HLN)** contra a mediana/dispersão do Boletim Focus.
+   - **Nowcasting Regional (16 Áreas IBGE):** modelo de *spread* ancorado no `MinTrace Brasil`, usando `IPCA-15` local (*ragged-edge*, 11 áreas) e combustíveis semanais ANP por UF (16 áreas), com intervalos conformes calibrados por praça (`mart_nowcast_regional`).
    - **Decomposição em 2 Níveis:** contábil exata em pontos percentuais (p.p.) + índice de difusão próprio + regressão em forma reduzida (`OLS + HAC`) para choques macroeconômicos.
-   - **Inflação Personalizada & Desigualdade:** reponderação POF/IPCA por perfil (`profiles.json` como fonte única) e região (16 áreas IBGE vs. Brasil), cálculo do *gap* de renda (baixa vs. alta renda) e simulador contrafactual de 1ª ordem no orçamento.
+   - **Inflação Personalizada & Desigualdade:** pesos mensais oficiais INPC/IPCA por cidade (`dim_regional_stratum_weights`), reponderação POF/IPCA por perfil (`profiles.json` como fonte única), cálculo do *gap* de renda (baixa vs. alta renda) e simulador contrafactual de 1ª ordem no orçamento.
 4. **Multiagentes em Lote (`LangGraph`) + *Fact-Checker* Semântico + Assistente Híbrido + `FastMCP`:**
    - Em lote, um grafo **LangGraph** (`Analista Contábil → Economista de Nowcast → Redator → Fact-Checker`) gera boletins regionais e técnicos com **trilha auditada por nó** e verificação determinística numérica + validação de polaridade verbal (*upward/downward*).
    - Na web, o assistente **"Pergunte aos Dados"** executa roteamento determinístico com *tool calling* SQL real direto no **DuckDB-WASM** (grátis e sem API key), com opção **BYOK** (Gemini em memória de aba) para perguntas abertas, enquanto o servidor `FastMCP` (5 tools) e a `FastAPI` (11 endpoints) expõem os mesmos serviços de `analytics/`.
-5. **In-Browser Analytics (`DuckDB-WASM` + Web Estática):** A interface editorial em 2 camadas (Cidadão + Técnico & Portfólio) roda 100% no navegador via **React 19 + Vite + Tailwind + Apache ECharts (`echarts/core` *tree-shaken*) + DuckDB-WASM** sobre um snapshot compacto (`~1,61 MB` Parquet ZSTD) em `data/published/`.
+5. **In-Browser Analytics (`DuckDB-WASM` + Web Estática):** A interface editorial em 2 camadas — **Cidadão** em português simples com popovers `?` (`InfoTip`) e explorador enxuto em 3 abas, e **Técnico & Portfólio** com métricas econométricas, rastro LangGraph e vitrine de engenharia — roda 100% no navegador via **React 19 + Vite + Tailwind + Apache ECharts (`echarts/core` *tree-shaken*) + DuckDB-WASM** sobre um snapshot compacto (`12` tabelas Parquet ZSTD, `~1,70 MB`) em `data/published/`.
 
 ---
 
@@ -109,7 +110,8 @@ flowchart TD
 - `mart_diffusion_index`: percentual de subitens (nível 4) com variação positiva e média móvel 3m.
 - `mart_income_gap`: variação mensal e acumulada 12m por estrato POF (baixa, média, alta renda) vs. IPCA e INPC.
 - `mart_structural_shocks`: regressão em forma reduzida (`OLS + Newey-West HAC`) explicando IPCA Brasil via inércia, combustíveis, câmbio, atividade e juros.
-- `mart_nowcast_runs`, `mart_nowcast_group_forecasts`, `mart_nowcast_metrics`: histórico out-of-time, contribuições reconciliadas `MinTrace` e bandas conformes.
+- `mart_nowcast_runs`, `mart_nowcast_group_forecasts`, `mart_nowcast_metrics`, `mart_nowcast_regional`: histórico out-of-time nacional e regional (16 áreas IBGE), contribuições reconciliadas `MinTrace`, bandas conformes, `Winkler 80%/95%` e `DM-HLN`.
+- `dim_regional_stratum_weights`: pesos mensais oficiais INPC (`1–5 SM`), IPCA (`1–40 SM`) e estrato derivado `>5 SM` por região.
 - `mart_editorial_bulletins`: boletins verificados com `agent_trace_json` e `fact_check_audit_json`.
 
 ### 5.4 `data/features/` (Delta Lake — *Vintage Hygiene*)
@@ -117,7 +119,7 @@ flowchart TD
   - Regra inviolável: `max_source_date_used <= as_of_date`.
 
 ### 5.5 `data/published/` (Snapshot Público Enxuto)
-- Exportação compacta em Parquet ZSTD (`9` tabelas, `~1,61 MB`), `termometro_inflacao_web.duckdb` somente leitura, `manifest.json`, `profiles.json` e `bulletins.json` com trilha multiagente e auditoria numérica 1-para-1.
+- Exportação compacta em Parquet ZSTD (`12` tabelas, `~1,70 MB`), `termometro_inflacao_web.duckdb` somente leitura, `manifest.json`, `profiles.json` e `bulletins.json` (`18` boletins regionais auditados) com trilha multiagente e auditoria numérica 1-para-1.
 
 ---
 
@@ -130,4 +132,5 @@ Todas as 6 fases previstas foram implementadas, verificadas e endurecidas:
 - **Fase 2 — Analytics Core (Pilares 1 e 3):** Concluída (cesta personalizada com `profiles.json`, *gap* de renda, simulador de choques, decomposição contábil exata, difusão e regressão OLS+HAC).
 - **Fase 3 — Nowcasting & Incerteza (Pilar 2):** Concluída (`feat_nowcast_vintage` + `IPCA-15` *ragged-edge* + `U-MIDAS` + `MinTrace` + `Conformal Prediction` + notebook Marimo).
 - **Fase 4 — Agentes Multiagentes, FastMCP & FastAPI:** Concluída (`LangGraph` multi-região + *Fact-Checker* numérico/semântico + `FastMCP` 5 tools + `FastAPI` 11 endpoints).
-- **Fase 5 — Produto Web Editorial & Automação:** Concluída (`React + ECharts tree-shaken + DuckDB-WASM`, assistente *Pergunte aos Dados*, vitrine *Arquitetura, Agentes & MCP*, `Vitest` e workflows GitHub Actions).
+- **Fase 5 — Produto Web Editorial & Automação:** Concluída (`React + ECharts tree-shaken + DuckDB-WASM`, assistente *Pergunte aos Dados*, vitrine *Arquitetura, Agentes & MCP*, `Vitest`, `Playwright` e workflows GitHub Actions).
+- **v2.0–v2.3 — Rigor Regional, UX Cidadã & Release Final:** Pesos mensais oficiais INPC/IPCA por cidade, nowcasting regional das 16 áreas IBGE, métricas `Winkler` e `DM-HLN`, separação de linguagem Cidadão vs. Técnico com popovers `?` (`InfoTip` responsivos no mobile), explorador em 3 abas, assistente regional sem jargões e boletins cidadãos polidos.

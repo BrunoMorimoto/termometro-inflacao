@@ -50,6 +50,7 @@ web/dist/
 web/public/data/
 web/test-results/
 web/playwright-report/
+*.tsbuildinfo
 
 # JupyterLab checkpoints
 .ipynb_checkpoints/

@@ -613,3 +613,36 @@ def test_regional_bulletin_uses_city_specific_nowcast(tmp_path: Path) -> None:
         for s in citizen_b.agent_trace
         if s.agent_id == "nowcast_economist"
     )
+    assert "(N7)" not in citizen_b.summary_md
+
+
+def test_fact_checker_accepts_plain_citizen_rounding_and_recuo_de() -> None:
+    cited = {
+        "headline_pct": 0.36,
+        "top_up_group_monthly_pct": 1.70,
+        "top_down_group_monthly_pct": -0.37,
+        "diffusion_pct": 58.36,
+        "nowcast_point_pct": 0.7818,
+        "nowcast_lower_80_pct": 0.6692,
+        "nowcast_upper_80_pct": 0.8944,
+    }
+    prose = (
+        "A inflação oficial ficou em 0,36%. Alimentação subiu 1,70%, enquanto Transportes "
+        "tiveram recuo de 0,37% no mês. Cerca de 58,36% dos produtos pesquisados ficaram mais "
+        "caros. Para o próximo mês, a prévia aponta 0,78%, com faixa mais provável (80% de "
+        "confiança) entre 0,67% e 0,89%."
+    )
+    report = verify_bulletin_numbers(
+        prose,
+        cited_metrics=cited,
+        required_keys=["headline_pct", "diffusion_pct", "nowcast_point_pct"],
+    )
+    assert report.passed is True
+    assert report.unmatched_numbers == []
+    assert report.errors == []
+    recuo_entry = next(e for e in report.audit_entries if abs(e.extracted_value - 0.37) < 1e-6)
+    assert recuo_entry.matched_metric_key == "top_down_group_monthly_pct"
+    assert recuo_entry.status == "verified"
+    diff_entry = next(e for e in report.audit_entries if abs(e.extracted_value - 58.36) < 1e-6)
+    assert diff_entry.matched_metric_key == "diffusion_pct"
+

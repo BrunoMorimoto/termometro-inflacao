@@ -172,11 +172,20 @@ def build_editorial_graph(
             struct = get_structural_shocks(db, last_n_months=3)
             metrics["structural_r2"] = float(struct.r_squared)
 
+        citizen_scope_note = (
+            "Dados oficiais do IBGE para o Brasil (média das 16 regiões pesquisadas)."
+            if decomp_l1.region_code == "1"
+            else (
+                f"Dados oficiais do IBGE específicos de {decomp_l1.region_name} "
+                "(distintos da média nacional)."
+            )
+        )
         accounting_facts = {
             "ref_month": decomp_l1.ref_month,
             "region_code": decomp_l1.region_code,
             "region_name": decomp_l1.region_name,
             "geographic_scope_disclosure": decomp_l1.geographic_scope_disclosure,
+            "citizen_scope_note": citizen_scope_note,
             "top_up_group_name": top_up.item_name,
             "top_down_group_name": top_down.item_name if top_down is not None else None,
         }

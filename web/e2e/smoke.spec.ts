@@ -92,10 +92,29 @@ test("smoke: Citizen layer is jargon-free with InfoTips & 3 tabs, Assistant give
   await page.getByRole("button", { name: /U-MIDAS Ridge \(Direto\)/i }).click();
   await expect(page.locator("select").last()).toHaveValue("umidas_ridge");
 
-  // 6. Mobile viewport sanity check on Technical Layer cards
+  // 6. Mobile viewport sanity check (Citizen InfoTip clamping + Technical cards)
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.getByText(/Nowcasting Regional \(16 Áreas IBGE\)/i)).toBeVisible();
   await expect(page.getByText(/Leaderboard Out-of-Time \(Expansivo\)/i)).toBeVisible();
+  const techOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth
+  );
+  expect(techOverflow, "Horizontal overflow on mobile Technical layer").toBe(true);
+
+  await page.getByRole("tab", { name: /Para Você · Cidadão/i }).click();
+  await expect(page.getByText(/Resumo do seu bolso/i)).toBeVisible();
+  const mobileTipBtn = page.getByRole("button", { name: /Explicar:/i }).first();
+  await mobileTipBtn.scrollIntoViewIfNeeded();
+  await mobileTipBtn.click();
+  const mobileTipBox = await page.getByRole("dialog").first().boundingBox();
+  expect(mobileTipBox).not.toBeNull();
+  expect(mobileTipBox!.x).toBeGreaterThanOrEqual(0);
+  expect(mobileTipBox!.x + mobileTipBox!.width).toBeLessThanOrEqual(375);
+  const citizenOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth
+  );
+  expect(citizenOverflow, "Horizontal overflow on mobile Citizen layer").toBe(true);
+  await page.keyboard.press("Escape");
 
   expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual([]);
   expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);

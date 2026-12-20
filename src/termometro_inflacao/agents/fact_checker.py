@@ -24,6 +24,8 @@ _HINT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("soma dos grupos", ("explained_sum_pp",)),
     ("mm3m", ("diffusion_3m_ma_pct",)),
     ("difusão", ("diffusion_pct",)),
+    ("produtos pesquisados", ("diffusion_pct",)),
+    ("itens pesquisados", ("diffusion_pct",)),
     ("focus", ("focus_median_pct",)),
     ("rmse", ("mintrace_rmse_pp",)),
     ("ganho", ("mintrace_skill_vs_focus_pct",)),
@@ -41,7 +43,7 @@ _HINT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 _DOWNWARD_VERBS_RE = re.compile(
-    r"\b(?:caiu|recuou|queda de|aliviou|deflação de|reduziu|retração de)\b",
+    r"\b(?:caiu|recuou|recuo de|queda de|aliviou|deflação de|reduziu|retração de)\b",
     re.IGNORECASE,
 )
 _UPWARD_VERBS_RE = re.compile(
@@ -157,7 +159,9 @@ def verify_bulletin_numbers(
             continue
 
         preferred_keys = _preferred_keys_from_context(prev_ctx)
-        immediate_ctx = prev_ctx[-42:]
+        # Keep polarity check within the current clause so a previous sentence's verb
+        # cannot flip the sign of the next metric (e.g. "recuo de 0,71%. A prévia aponta 0,78%").
+        immediate_ctx = re.split(r"(?:\.\s+|[;\n])", prev_ctx[-42:])[-1]
         inferred_negative = bool(
             val > 0
             and not _NEUTRAL_CONTEXT_RE.search(immediate_ctx)

@@ -19,13 +19,13 @@ Consulte a documentação completa de arquitetura, contratos de dados e decisõe
 | :---: | :---: |
 | ![Calculadora Cidadão](docs/assets/citizen-calculator.png) | ![Nowcasting e Backtest Técnico](docs/assets/technical-nowcast.png) |
 
-| Assistente Interativo ("Pergunte aos Dados" via DuckDB-WASM) |
+| Assistente Interativo ("Pergunte aos Dados") |
 | :---: |
-| ![Assistente com Tool Calling Local](docs/assets/agent-assistant.png) |
+| ![Assistente Interativo](docs/assets/agent-assistant.png) |
 
 ## Pilares do Projeto
 
-1. **Inflação Personalizada por Perfil, Cidade e Desigualdade**: Reponderação da cesta de consumo (POF/IPCA) segundo perfil domiciliar (`profiles.json` como fonte única) e recorte geográfico das regiões pesquisadas pelo IBGE (16 áreas metropolitanas/capitais + Brasil), traduzindo variações em **poder de compra**, **custo extra em R\$/mês**, **reposição salarial**, histórico de *gap* de renda (baixa vs. alta renda) e simulador contrafactual de choques no orçamento.
+1. **Inflação Personalizada por Perfil, Cidade e Desigualdade**: Reponderação da cesta de consumo (POF/IPCA e pesos mensais oficiais INPC/IPCA por cidade) segundo perfil domiciliar (`profiles.json` como fonte única) e recorte geográfico das 16 áreas metropolitanas/capitais IBGE + Brasil, traduzindo variações em **poder de compra**, **custo extra em R\$/mês**, **reposição salarial**, histórico de *gap* de renda (baixa vs. alta renda) e simulador contrafactual de choques no orçamento, com **UX separada por público** (Camada Cidadão em português simples com botões `?` `InfoTip`, explorador em 3 abas e respostas regionais do Assistente; Camada Técnico com métricas completas).
 2. **Nowcasting Multi-Frequência & Hierárquico do IPCA**: Estimativa antecipada da variação mensal corrente com modelos `U-MIDAS` (integrando **IPCA-15 `7062`** com condicionamento *ragged-edge*, **ANP** semanal e **BCB Focus/PTAX** diários) + reconciliação hierárquica `MinTrace` (`Nixtla`) + intervalos calibrados por `Conformal Prediction` (*fan charts*), com *vintage hygiene* rigorosa e *backtest out-of-time*.
 3. **Decomposição em 2 Níveis (Contábil + Difusão + Forma Reduzida)**: Decomposição contábil exata em pontos percentuais (p.p.) conciliada com o índice cheio, índice de difusão próprio (*"X em cada 10 produtos"*) e decomposição econométrica em forma reduzida (`OLS + Newey-West HAC`) separando inércia, câmbio, combustíveis, atividade e juros.
 
@@ -138,3 +138,7 @@ npm run test:e2e # Smoke test E2E no Chromium com DuckDB-WASM (Playwright)
 - [ci.yml](.github/workflows/ci.yml): executa `ruff check` + `pytest -v` (Python) e `npm run test` + `npm run build` + smoke test E2E no Chromium (`Playwright` validando inicialização do DuckDB-WASM, gráficos e tool calling) em cada push/PR.
 - [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts e nowcast, valida os **15 Dagster asset checks**, compara hashes SHA-256 dos Parquets publicados e só regenera os 18 boletins Gemini e faz commit quando há dado oficial novo.
 - [deploy-pages.yml](.github/workflows/deploy-pages.yml): empacota `web/dist/` com os Parquets e JSONs (`manifest.json`, `profiles.json`, `bulletins.json`) de `data/published/` e publica no GitHub Pages em pushes na `main` ou automaticamente via `workflow_run` após atualização semanal de dados.
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
