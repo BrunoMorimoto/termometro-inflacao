@@ -374,3 +374,62 @@ def test_dagster_marts_and_nowcasting_asset_checks_pass(
     (settings.published_dir / "bulletins.json").write_text("[]", encoding="utf-8")
     publish_web_snapshot(settings)
     assert check_published_snapshot_integrity().passed is True
+
+
+def test_check_editorial_bulletins_falls_back_to_published_json_when_delta_absent(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("DATA_DIR", str(data_dir))
+    published_dir = data_dir / "published"
+    published_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Neither Delta table nor published bulletins.json exists
+    missing_res = check_editorial_bulletins_fact_checked()
+    assert missing_res.passed is False
+
+    # 2. Valid published bulletins.json with no Delta table (clean runner when data_changed=false)
+    valid_bulletins = [
+        {
+            "bulletin_id": "b1",
+            "region_code": "1",
+            "audience_layer": "citizen",
+            "summary_md": "IPCA 0,42% e previsão 0,55%.",
+            "cited_metrics": {"headline_pct": 0.42, "nowcast_point_pct": 0.55},
+            "fact_check_passed": True,
+        },
+        {
+            "bulletin_id": "b2",
+            "region_code": "1",
+            "audience_layer": "technical",
+            "summary_md": "IPCA 0,42%, resíduo 0,002 p.p., difusão 54,50%, nowcast 0,55%.",
+            "cited_metrics": {
+                "headline_pct": 0.42,
+                "residual_pp": 0.002,
+                "diffusion_pct": 54.5,
+                "nowcast_point_pct": 0.55,
+            },
+            "fact_check_passed": True,
+        },
+    ]
+    bulletins_path = published_dir / "bulletins.json"
+    bulletins_path.write_text(json.dumps(valid_bulletins, ensure_ascii=False), encoding="utf-8")
+
+    ok_res = check_editorial_bulletins_fact_checked()
+    assert ok_res.passed is True
+    assert ok_res.metadata["source"].value == "published_json"
+    assert ok_res.metadata["bulletin_count"].value == 2
+
+    # 3. Tampered published bulletins.json fails fact-check verification
+    tampered = list(valid_bulletins)
+    tampered[0] = {
+        **valid_bulletins[0],
+        "summary_md": "IPCA 0,42% e previsão 0,55%. Número inventado: 9,99%.",
+    }
+    bulletins_path.write_text(json.dumps(tampered, ensure_ascii=False), encoding="utf-8")
+
+    bad_res = check_editorial_bulletins_fact_checked()
+    assert bad_res.passed is False

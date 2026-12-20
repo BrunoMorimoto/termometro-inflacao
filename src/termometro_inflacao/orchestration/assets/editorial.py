@@ -48,42 +48,71 @@ def mart_editorial_bulletins() -> MaterializeResult:
 def check_editorial_bulletins_fact_checked() -> AssetCheckResult:
     settings = Settings()
     lake = DeltaLakeManager(settings.marts_dir)
-    if not lake.table_exists("mart_editorial_bulletins"):
+    bulletins_json_path = settings.published_dir / "bulletins.json"
+
+    if lake.table_exists("mart_editorial_bulletins"):
+        source = "delta"
+        rows = lake.read_table("mart_editorial_bulletins").to_dicts()
+    elif bulletins_json_path.is_file():
+        source = "published_json"
+        rows = json.loads(bulletins_json_path.read_text(encoding="utf-8"))
+        if not isinstance(rows, list):
+            return AssetCheckResult(
+                passed=False,
+                metadata={
+                    "source": source,
+                    "error": "Published bulletins.json is not a JSON list.",
+                },
+            )
+    else:
         return AssetCheckResult(
             passed=False,
-            metadata={"error": "Missing mart_editorial_bulletins Delta table."},
+            metadata={
+                "error": (
+                    "Missing mart_editorial_bulletins Delta table and published bulletins.json."
+                )
+            },
         )
 
-    df = lake.read_table("mart_editorial_bulletins")
-    rows = df.to_dicts()
-    layers = {str(row["audience_layer"]): row for row in rows}
-    if not {"citizen", "technical"}.issubset(layers):
+    present_layers = {str(row.get("audience_layer", "")) for row in rows}
+    if not {"citizen", "technical"}.issubset(present_layers):
         return AssetCheckResult(
             passed=False,
-            metadata={"error": f"Expected citizen & technical layers; got {sorted(layers)}"},
+            metadata={
+                "source": source,
+                "error": f"Expected citizen & technical layers; got {sorted(present_layers)}",
+            },
         )
 
+    required_by_layer = {
+        "citizen": CITIZEN_REQUIRED_METRICS,
+        "technical": TECHNICAL_REQUIRED_METRICS,
+    }
     errors: list[str] = []
-    for layer_name, req_keys in (
-        ("citizen", CITIZEN_REQUIRED_METRICS),
-        ("technical", TECHNICAL_REQUIRED_METRICS),
-    ):
-        row = layers[layer_name]
-        if not bool(row.get("fact_check_passed")):
-            errors.append(f"{layer_name}: fact_check_passed is False")
+    for row in rows:
+        layer_name = str(row.get("audience_layer", ""))
+        region_code = str(row.get("region_code", "?"))
+        req_keys = required_by_layer.get(layer_name)
+        if req_keys is None:
             continue
-        cited = json.loads(str(row["cited_metrics_json"]))
+        if not bool(row.get("fact_check_passed")):
+            errors.append(f"{layer_name} ({region_code}): fact_check_passed is False")
+            continue
+        raw_cited = row.get("cited_metrics")
+        if raw_cited is None:
+            raw_cited = json.loads(str(row["cited_metrics_json"]))
         report = verify_bulletin_numbers(
             summary_md=str(row["summary_md"]),
-            cited_metrics={k: float(v) for k, v in cited.items()},
+            cited_metrics={k: float(v) for k, v in raw_cited.items()},
             required_keys=req_keys,
         )
         if not report.passed:
-            errors.extend(f"{layer_name}: {err}" for err in report.errors)
+            errors.extend(f"{layer_name} ({region_code}): {err}" for err in report.errors)
 
     return AssetCheckResult(
         passed=len(errors) == 0,
         metadata={
+            "source": source,
             "bulletin_count": len(rows),
             "errors": " | ".join(errors),
         },
