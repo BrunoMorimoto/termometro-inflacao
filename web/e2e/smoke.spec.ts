@@ -58,7 +58,12 @@ test("smoke: Citizen layer is jargon-free with InfoTips & 3 tabs, Assistant give
   expect(firstBox!.width).toBeGreaterThan(100);
   expect(firstBox!.height).toBeGreaterThan(100);
 
-  // 4. Citizen Assistant Drawer answers with São Paulo regional forecast & plain language
+  // 4. Citizen Assistant Drawer matches the live São Paulo regional forecast card in plain language
+  const previewCardText = await page.getByText(/nossa prévia estatística aponta/i).innerText();
+  const previewPctMatch = previewCardText.match(/aponta (?:alta|queda|variação) de (-?\d+,\d{2}%)/i);
+  expect(previewPctMatch, `Expected forecast pct in preview card: ${previewCardText}`).not.toBeNull();
+  const liveSpForecastPct = previewPctMatch![1];
+
   await page.getByRole("button", { name: /Pergunte aos Dados/i }).click();
   await expect(page.getByText(/Pergunte ao Termômetro/i)).toBeVisible();
   await expect(page.getByText(/Respostas diretas com dados oficiais do IBGE/i)).toBeVisible();
@@ -66,7 +71,7 @@ test("smoke: Citizen layer is jargon-free with InfoTips & 3 tabs, Assistant give
   await expect(page.getByText(/Ver fontes consultadas/i)).toBeVisible();
   const drawerText = await page.getByRole("dialog", { name: /Assistente Pergunte aos Dados/i }).innerText();
   expect(drawerText).toContain("São Paulo - SP");
-  expect(drawerText).toContain("0,80%");
+  expect(drawerText).toContain(liveSpForecastPct);
   expect(drawerText).not.toContain("*ragged-edge*");
   expect(drawerText).not.toContain("U-MIDAS");
   expect(drawerText).not.toContain("RMSE");
