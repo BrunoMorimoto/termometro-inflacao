@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import re
 import shutil
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from termometro_inflacao.processing.database import DuckDBManager
 logger = logging.getLogger(__name__)
 
 _VALID_TABLE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_VOLATILE_SNAPSHOT_COLUMNS: frozenset[str] = frozenset({"run_id", "as_of_date"})
 
 _WEB_FACT_ITEM_CODES = (
     "7169",
@@ -237,3 +240,95 @@ def publish_web_snapshot(
         logger.info("Synced published web assets to '%s'", web_public_data_dir)
 
     return manifest
+
+
+def _normalize_for_content_diff(
+    df: pl.DataFrame,
+    ignore_columns: frozenset[str] = _VOLATILE_SNAPSHOT_COLUMNS,
+    float_decimals: int = 6,
+) -> pl.DataFrame:
+    """Drop volatile execution metadata and round floats to ignore BLAS jitter."""
+    keep_cols = [col for col in df.columns if col not in ignore_columns]
+    norm = df.select(keep_cols)
+    float_exprs = [
+        pl.col(name).round(float_decimals).alias(name)
+        for name, dtype in norm.schema.items()
+        if dtype in (pl.Float32, pl.Float64)
+    ]
+    if float_exprs:
+        norm = norm.with_columns(float_exprs)
+    return norm
+
+
+def compare_published_parquets(
+    old_parquets: dict[str, bytes],
+    new_dir: Path,
+    ignore_columns: frozenset[str] = _VOLATILE_SNAPSHOT_COLUMNS,
+    float_decimals: int = 6,
+) -> tuple[bool, list[str]]:
+    """Compare analytical content of Parquet snapshots, ignoring volatile columns."""
+    new_paths = {p.name: p for p in sorted(new_dir.glob("*.parquet"))}
+    all_names = sorted(set(old_parquets) | set(new_paths))
+    changed: list[str] = []
+
+    for name in all_names:
+        if name not in old_parquets or name not in new_paths:
+            changed.append(name)
+            continue
+        old_df = _normalize_for_content_diff(
+            pl.read_parquet(io.BytesIO(old_parquets[name])),
+            ignore_columns=ignore_columns,
+            float_decimals=float_decimals,
+        )
+        new_df = _normalize_for_content_diff(
+            pl.read_parquet(new_paths[name]),
+            ignore_columns=ignore_columns,
+            float_decimals=float_decimals,
+        )
+        if old_df.schema != new_df.schema or not old_df.equals(new_df, null_equal=True):
+            changed.append(name)
+
+    return (len(changed) > 0, changed)
+
+
+def detect_git_published_changes(
+    published_dir: Path = Path("data/published"),
+    git_ref: str = "HEAD",
+    ignore_columns: frozenset[str] = _VOLATILE_SNAPSHOT_COLUMNS,
+    float_decimals: int = 6,
+) -> tuple[bool, list[str]]:
+    """Compare `published_dir` Parquets against `git_ref` semantically."""
+    rel_dir = published_dir.as_posix().rstrip("/")
+    try:
+        listed = subprocess.check_output(
+            ["git", "ls-tree", "--name-only", git_ref, f"{rel_dir}/"],
+            text=True,
+        )
+    except (subprocess.SubprocessError, OSError):
+        fallback = sorted(p.name for p in published_dir.glob("*.parquet"))
+        return (True, fallback)
+
+    old_parquets: dict[str, bytes] = {}
+    for line in listed.splitlines():
+        git_path = line.strip()
+        if not git_path.endswith(".parquet"):
+            continue
+        filename = Path(git_path).name
+        try:
+            old_parquets[filename] = subprocess.check_output(
+                ["git", "show", f"{git_ref}:{git_path}"]
+            )
+        except (subprocess.SubprocessError, OSError):
+            fallback = sorted(p.name for p in published_dir.glob("*.parquet"))
+            return (True, fallback)
+
+    if not old_parquets:
+        fallback = sorted(p.name for p in published_dir.glob("*.parquet"))
+        return (True, fallback)
+
+    return compare_published_parquets(
+        old_parquets=old_parquets,
+        new_dir=published_dir,
+        ignore_columns=ignore_columns,
+        float_decimals=float_decimals,
+    )

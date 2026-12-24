@@ -9,7 +9,11 @@ import polars as pl
 
 from termometro_inflacao.analytics.profiles import IPCA_GROUP_CODES
 from termometro_inflacao.config import Settings
-from termometro_inflacao.processing import DuckDBManager, publish_web_snapshot
+from termometro_inflacao.processing import (
+    DuckDBManager,
+    compare_published_parquets,
+    publish_web_snapshot,
+)
 from termometro_inflacao.processing.marts import persist_mart_tables
 
 
@@ -189,3 +193,64 @@ def test_publish_web_snapshot_creates_parquets_manifest_and_duckdb(tmp_path: Pat
     snap_db = DuckDBManager(settings.duckdb_path, read_only=True)
     assert "dim_region" in snap_db.list_tables()
     assert "mart_editorial_bulletins" in snap_db.list_tables()
+
+
+def test_compare_published_parquets_ignores_volatile_metadata_and_detects_real_changes(
+    tmp_path: Path,
+) -> None:
+    import io
+
+    def _to_bytes(df: pl.DataFrame) -> bytes:
+        buf = io.BytesIO()
+        df.write_parquet(buf, compression="zstd")
+        return buf.getvalue()
+
+    base_runs = pl.DataFrame(
+        {
+            "run_id": ["run_old"],
+            "target_ref_month": ["2026-12"],
+            "as_of_date": ["2026-12-20"],
+            "model_name": ["hierarchical_mintrace"],
+            "point_forecast_pct": [0.7582],
+        }
+    )
+    old_map = {"mart_nowcast_runs.parquet": _to_bytes(base_runs)}
+
+    new_dir = tmp_path / "published"
+    new_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Only volatile columns (run_id, as_of_date) and tiny 1e-12 float jitter changed
+    volatile_only = pl.DataFrame(
+        {
+            "run_id": ["run_new"],
+            "target_ref_month": ["2026-12"],
+            "as_of_date": ["2026-12-21"],
+            "model_name": ["hierarchical_mintrace"],
+            "point_forecast_pct": [0.7582 + 1e-12],
+        }
+    )
+    volatile_only.write_parquet(new_dir / "mart_nowcast_runs.parquet", compression="zstd")
+    changed, files = compare_published_parquets(old_map, new_dir)
+    assert changed is False
+    assert files == []
+
+    # 2. Real economic change triggers regeneration
+    real_change = volatile_only.with_columns(pl.lit(0.7610).alias("point_forecast_pct"))
+    real_change.write_parquet(new_dir / "mart_nowcast_runs.parquet", compression="zstd")
+    changed, files = compare_published_parquets(old_map, new_dir)
+    assert changed is True
+    assert files == ["mart_nowcast_runs.parquet"]
+
+    # 3. Added Parquet file triggers regeneration
+    volatile_only.write_parquet(new_dir / "mart_nowcast_runs.parquet", compression="zstd")
+    pl.DataFrame({"region_code": ["1"]}).write_parquet(new_dir / "extra.parquet")
+    changed, files = compare_published_parquets(old_map, new_dir)
+    assert changed is True
+    assert files == ["extra.parquet"]
+
+    # 4. Removed Parquet file triggers regeneration
+    (new_dir / "extra.parquet").unlink()
+    (new_dir / "mart_nowcast_runs.parquet").unlink()
+    changed, files = compare_published_parquets(old_map, new_dir)
+    assert changed is True
+    assert files == ["mart_nowcast_runs.parquet"]

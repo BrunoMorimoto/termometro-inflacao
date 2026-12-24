@@ -39,22 +39,16 @@ jobs:
       - name: Run U-MIDAS + MinTrace + Conformal nowcasting
         run: uv run termometro-inflacao run-nowcast
 
-      - name: Export data snapshot and detect Parquet changes
+      - name: Export data snapshot and detect analytical Parquet changes
         id: detect_changes
         run: |
           uv run termometro-inflacao publish-snapshot --no-sync-web-public
           uv run python -c "
-          import json, os, subprocess
-          new_m = json.load(open('data/published/manifest.json', encoding='utf-8'))
-          new_hashes = {f['filename']: f['sha256'] for f in new_m['files']}
-          try:
-              old_raw = subprocess.check_output(['git', 'show', 'HEAD:data/published/manifest.json'], text=True)
-              old_m = json.loads(old_raw)
-              old_hashes = {f['filename']: f['sha256'] for f in old_m['files']}
-          except Exception:
-              old_hashes = {}
-          changed = new_hashes != old_hashes
-          print(f'Parquet hashes changed: {changed}')
+          import os
+          from pathlib import Path
+          from termometro_inflacao.processing import detect_git_published_changes
+          changed, files = detect_git_published_changes(Path('data/published'))
+          print(f'Analytical Parquet data changed: {changed} | tables: {files}')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'data_changed={str(changed).lower()}\n')
           "

@@ -136,7 +136,7 @@ npm run test:e2e # Smoke test E2E no Chromium com DuckDB-WASM (Playwright)
 ## Automação no GitHub Actions
 
 - [ci.yml](.github/workflows/ci.yml): executa `ruff check` + `pytest -v` (Python) e `npm run test` + `npm run build` + smoke test E2E no Chromium (`Playwright` validando inicialização do DuckDB-WASM, gráficos e tool calling) em cada push/PR.
-- [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts e nowcast, valida os **15 Dagster asset checks**, compara hashes SHA-256 dos Parquets publicados e só regenera os 18 boletins Gemini e faz commit quando há dado oficial novo.
+- [update-data.yml](.github/workflows/update-data.yml): roda semanalmente (e sob demanda), atualiza ingestão (`--continue-on-error` preservando última Delta válida em falhas transitórias de fonte externa), marts e nowcast, valida os **15 Dagster asset checks**, compara semanticamente o conteúdo analítico dos Parquets publicados (ignorando `run_id` e `as_of_date`) e só regenera os 18 boletins Gemini e faz commit quando há dado econômico novo.
 - [deploy-pages.yml](.github/workflows/deploy-pages.yml): empacota `web/dist/` com os Parquets e JSONs (`manifest.json`, `profiles.json`, `bulletins.json`) de `data/published/` e publica no GitHub Pages em pushes na `main` ou automaticamente via `workflow_run` após atualização semanal de dados.
 
 ## Licença

@@ -19,6 +19,8 @@ from termometro_inflacao.processing.marts import (
 from termometro_inflacao.processing.publisher import (
     PublishedFileEntry,
     PublishedManifest,
+    compare_published_parquets,
+    detect_git_published_changes,
     publish_web_snapshot,
 )
 
@@ -31,6 +33,8 @@ __all__ = [
     "PublishedFileEntry",
     "PublishedManifest",
     "build_all_marts",
+    "compare_published_parquets",
+    "detect_git_published_changes",
     "publish_web_snapshot",
     "validate_anp_fuels_staging",
     "validate_bcb_focus_staging",
