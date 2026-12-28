@@ -1,9 +1,9 @@
 {
-  "published_at_utc": "2026-12-21T20:59:42.741917+00:00",
+  "published_at_utc": "2026-12-28T22:13:35.900662+00:00",
   "latest_ipca_month": "2026-11",
   "live_nowcast_month": "2026-12",
-  "as_of_date": "2026-12-21",
-  "total_size_mb": 1.6968,
+  "as_of_date": "2026-12-28",
+  "total_size_mb": 1.6969,
   "files": [
     {
       "filename": "dim_region.parquet",
@@ -38,26 +38,26 @@
     {
       "filename": "mart_structural_shocks.parquet",
       "row_count": 77,
-      "size_bytes": 8974,
-      "sha256": "c3d47a759cfb44f6285991e769f3d851bb6051e88a819483d9b10db1b7a72222"
+      "size_bytes": 8976,
+      "sha256": "d974f0b33b0cd084b98f8cb55340862aa1db3064cb2f184870c69b1f2761a250"
     },
     {
       "filename": "mart_nowcast_runs.parquet",
       "row_count": 354,
-      "size_bytes": 20987,
-      "sha256": "d9879c71d1090f879d5a0676c8cc4003bdb2a5d67d6da06b1fa1a4099938347f"
+      "size_bytes": 21002,
+      "sha256": "55ad357ca577c0c25f0a91891b6b60baf377c3bfaf94afe789b09021fb4a0b7b"
     },
     {
       "filename": "mart_nowcast_group_forecasts.parquet",
       "row_count": 531,
-      "size_bytes": 24558,
-      "sha256": "28ff80c82d7af8bf47dc3da8756b7f7e83ec16a6248cfe158f23858135e51a07"
+      "size_bytes": 24561,
+      "sha256": "8582acfefd9230d728fc01de21df19e4254308e467f32fd47cc3067c9c6cd4da"
     },
     {
       "filename": "mart_nowcast_metrics.parquet",
       "row_count": 6,
       "size_bytes": 6155,
-      "sha256": "3c2d46b54ef44dfbdf001e8349b52d281f870704598b33db31a698bdf6e2ed6a"
+      "sha256": "96100246956736144413874b80a045e5f8052bd866583976a98db5d2aa2b3649"
     },
     {
       "filename": "dim_regional_stratum_weights.parquet",
@@ -68,14 +68,14 @@
     {
       "filename": "mart_nowcast_regional.parquet",
       "row_count": 1003,
-      "size_bytes": 59776,
-      "sha256": "4f29be8200709a00a721d12cba093ae238b6cc6e1a27fa286e8d287bee41c322"
+      "size_bytes": 59814,
+      "sha256": "96bac05061e9fb6589e49b03bc15b4ad814d03fa96f6692b74abecb27cb115d5"
     },
     {
       "filename": "mart_nowcast_regional_metrics.parquet",
       "row_count": 17,
       "size_bytes": 7032,
-      "sha256": "5ec0c0336b3c3077805df1e6ecb259d8dac9329eb258277613b0bf970a2246fd"
+      "sha256": "e90f531ddf54387ce0795d9e5072c1a60d6e7f368d0367dc923695b76b2ff4ca"
     }
   ]
 }
